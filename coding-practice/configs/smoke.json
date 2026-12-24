@@ -1,0 +1,13 @@
+{
+  "dim": 128,
+  "layers": 2,
+  "heads": 4,
+  "kv_heads": 2,
+  "hidden_dim": 352,
+  "seq_len": 64,
+  "batch_size": 4,
+  "steps": 20,
+  "grad_accum": 2,
+  "lr": 0.003,
+  "warmup": 3
+}
