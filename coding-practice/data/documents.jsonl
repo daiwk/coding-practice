@@ -1,8 +1,0 @@
-{"id":"attention","title":"因果注意力","text":"因果注意力屏蔽未来位置。带缓存时，查询 i 可以读取键 j <= cache_length+i。直接对非方形矩阵使用左上角下三角会漏掉缓存前缀。"}
-{"id":"rope","title":"RoPE 旋转位置编码","text":"RoPE 将查询和键的相邻通道旋转。相对位置由旋转角度差表示。保持向量范数不等于保证长上下文外推质量。"}
-{"id":"ddp","title":"DDP 数据并行","text":"DDP 在各卡复制模型，并同步梯度。全局 batch 等于每卡 micro_batch 乘以梯度累积步数乘以数据并行卡数。"}
-{"id":"fsdp","title":"FSDP 显存预算","text":"FSDP 全分片可切分权重、梯度和优化器状态。训练仍需激活、临时参数聚合和通信缓冲。模型状态下界不等于实际显存峰值。"}
-{"id":"lora","title":"LoRA 指令微调","text":"LoRA 冻结基座，通过低秩 A 和 B 更新权重。指令微调只监督回答 token，prompt 和 padding 标签设为 -100。"}
-{"id":"dpo","title":"DPO 离线偏好","text":"DPO 使用同一 prompt 的 chosen 和 rejected，并比较策略与固定 reference 的序列 log probability 差。偏好胜率上升不保证 chosen 的绝对概率上升。"}
-{"id":"grpo","title":"GRPO 组内优势","text":"GRPO 为同一问题采样多条回答，以组内奖励均值和标准差计算优势。奖励零方差时优势为零。需要监控零方差组比例。"}
-{"id":"kv","title":"KV cache 推理","text":"KV cache 保存各层历史键和值，避免重复计算前缀。缓存字节数等于 2 乘层数乘 KV 头数乘头维乘序列长度乘 batch 乘每元素字节数。"}

@@ -1,2 +1,0 @@
-# 先按硬件安装合适的 CPU/CUDA PyTorch 构建；setup.sh 会自动完成这一步。
-torch>=2.5,<3
