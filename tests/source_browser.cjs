@@ -88,6 +88,11 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
       ok((await page.locator('#run-example').innerText()).includes('python -m examples.foundations.attention --case rope'), 'RoPE exact CLI');
       await page.locator('#implementation a[href="#L'+demoLine+'"]').click();
       ok(await page.locator('#L'+demoLine).evaluate(e=>e.matches(':target')), 'RoPE topic focus');
+      // 页面使用平滑滚动，等目标行真正进入视口后再截图，避免只核对 URL。
+      await page.waitForFunction(line => {
+        const rect = document.getElementById('L'+line).getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      }, demoLine);
       const visibleSource = await page.locator('#source-code').textContent();
       for(const meaning of ['无外部形参','[B,H,T,D]=[1,1,1,4]','rotated_at_3','断言一','断言二','断言三'])
         ok(visibleSource.includes(meaning), 'RoPE explanation preserved: '+meaning);
@@ -110,6 +115,10 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
       await page.goto(base+rope.topic);
       await page.locator('.rope-helper a').click();
       ok(page.url()===base+rotateFile+'.html#L'+rotateLine, 'topic helper link uses actual rotate definition');
+      await page.waitForFunction(line => {
+        const rect = document.getElementById('L'+line).getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      }, rotateLine);
       await fits(page);
       await context.close();
     }
