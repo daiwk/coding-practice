@@ -11,6 +11,11 @@ def adamw_step(theta, gradient, m, v, step, *, lr=0.01, betas=(0.9, 0.999), deca
 
     此处gradient是已经反缩放、累积和裁剪后的任务梯度；不要把decay*theta
     加进矩估计。返回新张量，不修改调用方用于参考对照的检查点。
+
+    theta/gradient/m/v为同设备同浮点dtype的任意同形Tensor，m/v初值为0，
+    v记录平方梯度而非方差；step>=1为已含当前步的整数计数。
+    lr/decay>=0，betas两项在[0,1)，eps>0。返回(theta_new,m_new,v_new)
+    三个同形Tensor；不会写入.grad，也不处理grad=None的跳步语义。
     """
     b1, b2 = betas
     if step < 1 or not 0 <= b1 < 1 or not 0 <= b2 < 1 or lr < 0 or decay < 0 or eps <= 0:
@@ -19,11 +24,19 @@ def adamw_step(theta, gradient, m, v, step, *, lr=0.01, betas=(0.9, 0.999), deca
         raise ValueError("参数、梯度、矩形状应一致")
     m_new = b1*m+(1-b1)*gradient
     v_new = b2*v+(1-b2)*gradient.square()
+    # 由于矩从0起步，累计权重和是1-beta^step，除掉它校正冷启动缩小。
+    # eps在sqrt外；改到sqrt内会让极小梯度的步长与PyTorch不一致。
     direction = (m_new/(1-b1**step))/((v_new/(1-b2**step)).sqrt()+eps)
     return theta*(1-lr*decay)-lr*direction, m_new, v_new
 
 
 def adamw_demo():
+    """无形参：float64参数[2,-1]收三次手写梯度，逐步与torch AdamW对拍。
+
+    返回dict：three_step_torch_max_errors为3个float，final_theta为2个float，
+    negative_gradient_first_AdamW/negative_gradient_first_Adam_L2为标量float，
+    note为str。优化局部参数，不打印；末步零梯度仍保留历史动量影响。
+    """
     theta = torch.tensor([2., -1.], dtype=torch.float64)
     ref = torch.nn.Parameter(theta.clone())
     opt = torch.optim.AdamW([ref], lr=0.01, betas=(0.9, 0.999), weight_decay=0.1, eps=1e-8,
@@ -50,7 +63,12 @@ def adamw_demo():
 
 
 def polar_factor(matrix):
-    """紧SVD只保留数值非零奇异方向；零矩阵极因子约定为0。"""
+    """有限浮点矩阵[M,N] -> 同形、同设备dtype的秩截断极因子U_r V_rᵀ。
+
+    对拍使用非空float32/64（具体SVD dtype支持由框架决定）；紧SVD产生
+    U=[M,K]、s=[K]、Vh=[K,N]，K=min(M,N)，只保留大于相对阈值的奇异值。
+    零矩阵返回全0而不是任意正交基；非二维/非浮点/非有限值报ValueError。
+    """
     if matrix.ndim != 2 or not matrix.is_floating_point() or not torch.isfinite(matrix).all():
         raise ValueError("需要有限二维浮点矩阵")
     u, s, vh = torch.linalg.svd(matrix, full_matrices=False)
@@ -65,6 +83,10 @@ def newton_schulz(matrix, steps=5):
 
     初始除Frobenius范数；若行比列多就转置，使A=X Xᵀ为较小方阵。
     教学版保留输入精度，无BF16加速、Nesterov、长宽比缩放或参数分组。
+
+    matrix为有限浮点[M,N]，steps为非负整数迭代数；返回同形同dtype的新Tensor。
+    0矩阵返回全0，steps=0只返回归一化后的矩阵；非二维或负步数报ValueError，
+    非整数steps在执行range时由Python报TypeError，不在这里强制转整数。
     """
     if matrix.ndim != 2 or steps < 0 or not matrix.is_floating_point() or not torch.isfinite(matrix).all():
         raise ValueError("有限二维浮点矩阵且steps>=0")
@@ -74,12 +96,21 @@ def newton_schulz(matrix, steps=5):
     transposed = matrix.shape[0] > matrix.shape[1]
     x = (matrix.T if transposed else matrix)/norm
     for _ in range(steps):
+        # 若M>N已转置，此时X=[min(M,N),max(M,N)]，A为较小的方阵。
+        # 每项仍与X同形，五次多项式调奇异值谱，不是逐元素取sign。
         a = x @ x.T
         x = 3.4445*x - 4.7750*(a @ x) + 2.0315*(a @ a @ x)
     return x.T if transposed else x
 
 
 def muon_demo():
+    """无形参：双精度2×2对角矩阵分开放新/旧方向，比较保留和清空旧动量。
+
+    旧幅度按.25/.01/1e-5/0扫描；精确极因子与NS5的差不等于输入幅度。
+    返回dict：keep_vs_clear_old_momentum含4个记录，每项幅度、两个差为float，
+    NS5_singular_values为2个float；beta09_steps_below_1percent为int，scope为str。
+    不运行优化器训练、不打印。
+    """
     fresh = torch.diag(torch.tensor([1., 0.], dtype=torch.float64))
     old = torch.diag(torch.tensor([0., 1.], dtype=torch.float64))
     rows = []
@@ -111,18 +142,30 @@ def unscale_and_clip(scaled_grads, scale, max_norm):
 
     返回None代表跳过整个优化器步（包含权重衰减）。真实分布式训练必须在
     唯一分片组求平方和，并跨副本一致跳步；这里不声称模拟了通信。
+
+    scaled_grads为非空Tensor列表，各项可不同shape、须同设备且为浮点，
+    scale/max_norm为有限正标量。返回(裁后梯度列表,裁前全局范数float)，
+    各梯度保持原shape/dtype、不改输入；任一还原后梯度非有限则返回None。
     """
     if not scaled_grads or scale <= 0 or max_norm <= 0 or not math.isfinite(scale+max_norm):
         raise ValueError("非空梯度，有限正缩放和阈值")
     grads = [g/scale for g in scaled_grads]
     if not all(torch.isfinite(g).all() for g in grads):
         return None
+    # 每个唯一参数的所有元素先平方求和为标量，再跨参数求和开根，
+    # 而不是每参数各裁到max_norm；double保护范数统计，裁剪仍用原梯度dtype。
     norm = torch.stack([g.double().square().sum() for g in grads]).sum().sqrt()
     coefficient = min(1., max_norm/(norm.item()+1e-6))
     return [g*coefficient for g in grads], norm.item()
 
 
 def stability_demo():
+    """无形参：用[.3,.4]与缩放1024展示顺序，再以[3,4]对拍全局裁剪。
+
+    返回dict的unscaled_norm/global_norm_3_4、两种20步权重读数为float，
+    correct_gradient/wrong_order_gradient各2个float，nonfinite_step_skipped为bool，
+    scope为str；局部BF16/FP32更新说明舍入，不使用AMP或打印。
+    """
     gradient = torch.tensor([0.3, 0.4], dtype=torch.float64)
     good, norm = unscale_and_clip([gradient*1024], 1024., 1.)
     torch.testing.assert_close(good[0], gradient)
@@ -159,6 +202,10 @@ def token_lr(tokens, *, warmup=100, finish=1000, peak=1e-3, floor=1e-4):
 
     首次调用u=0给0；刚到warmup为peak；超过finish钳位floor，不让余弦反弹。
     不把padding、IGNORE标签、TP副本重复算作新的监督。
+
+    tokens为非负标量进度，warmup/finish与其同单位且0<warmup<finish；
+    0<=floor<=peak为学习率标量。返回float，不保存进度或更新优化器，
+    也不会自动统计padding/跳步，计数正确性由调用者负责。
     """
     if tokens < 0 or not 0 < warmup < finish or not 0 <= floor <= peak:
         raise ValueError("进度非负，0<warmup<finish，0<=floor<=peak")
@@ -169,6 +216,12 @@ def token_lr(tokens, *, warmup=100, finish=1000, peak=1e-3, floor=1e-4):
 
 
 def schedule_demo():
+    """无形参：在六个手写token节点取学习率，并从两组[1,3]标签统计有效目标。
+
+    返回dict：lr_by_completed_supervised_tokens为6个str键到float的字典；
+    local_valid_targets/two_equal_DP_replicas_valid_targets及两个容量计数为int，
+    scope为str；DP只假设等量，不做实际通信，不打印。
+    """
     points = {str(t): token_lr(t) for t in (0, 50, 100, 550, 1000, 1200)}
     assert points["0"] == 0 and points["100"] == 0.001
     assert math.isclose(points["550"], 0.00055)

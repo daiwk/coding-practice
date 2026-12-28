@@ -7,6 +7,11 @@ from ._runner import run
 
 
 def make_moe(capacity_factor=0.5):
+    """返回手设权重的ToyMoE（D=2、E=2、topk=2），用于逐项手算。
+
+    capacity_factor>0控制ceil(gamma*T*k/E)容量；专家输出分别x和3x。
+    建模块会消耗全局RNG，随后覆盖权重；返回CPU默认浮点dtype模块，不打印。
+    """
     model = ToyMoE(dim=2, experts=2, topk=2, capacity_factor=capacity_factor)
     # 两个无偏置线性专家，E0(x)=x、E1(x)=3x，便于按项核对。
     model.experts = nn.ModuleList([nn.Linear(2, 2, bias=False) for _ in range(2)])
@@ -18,6 +23,12 @@ def make_moe(capacity_factor=0.5):
 
 
 def routing_demo():
+    """无形参：4个二维float32 token各选2专家，验证容量2时的FIFO丢分支。
+
+    返回dict含capacity_per_expert(int)、assigned_routes/accepted_routes(各2个int)、
+    dropped_route_fraction(float)、output(4×2 float表)、tokens_with_all_routes_dropped
+    (int)、router_gradient_norm(float)、scope(str)；反传局部模型，不打印。
+    """
     x = torch.tensor([[1., 1.], [2., 1.], [3., 1.], [4., 1.]])
     model = make_moe()
     y, aux, stats = model(x)
@@ -44,6 +55,14 @@ def dispatch_reference(x, indices, weights, expert_scales, expert_to_rank, capac
     x=[T,D], indices/weights=[T,K]。按目标 rank 和 expert 排序后，消息必须保留
     原 token、top-k 槽位，回程按这两个索引加权求和，不能直接沿发送顺序拼接。
     capacity 限制的是每专家路由份数，丢弃后不重新归一化剩余门值。
+
+    T为token数、D为激活宽、K为每token路由数；indices为long且每行不重复，
+    范围[0,E)。weights为同设备同浮点dtype的门值[T,K]，本函数不归一化。
+    本实现用于CPU；expert_scales/ expert_to_rank为长度E的标量/整数列表，
+    专家只做scale*x。capacity为None（不限制）或正整数。
+    返回(y,messages,accepted)：y=[T,D]浮点Tensor，messages为T*K个
+    (rank,expert,token,slot)整数元组的排序列表（含之后被丢弃的路由），
+    accepted为E个接收数int；不建立网络连接，不原地改输入。
     """
     if x.ndim != 2 or indices.ndim != 2 or weights.shape != indices.shape or indices.shape[0] != len(x):
         raise ValueError("x=[T,D], indices/weights=[T,K]")
@@ -59,6 +78,7 @@ def dispatch_reference(x, indices, weights, expert_scales, expert_to_rank, capac
     for token, row in enumerate(indices.tolist()):
         for slot, expert in enumerate(row):
             messages.append((expert_to_rank[expert], expert, token, slot))
+    # 改变物理处理顺序以模拟按目标派发；保留原token索引才能逆置换回[T,D]。
     messages.sort()
     accepted = [0]*len(expert_scales)
     y = torch.zeros_like(x)
@@ -73,6 +93,13 @@ def dispatch_reference(x, indices, weights, expert_scales, expert_to_rank, capac
 
 
 def ep_demo():
+    """无形参：4个二维float64 token、每个2路，模拟4专家放在2个rank的派发。
+
+    核对回聚值及weights梯度，再比较容量上限和选择偏置。返回dict中的
+    expert_loads/capacity2_accepted各4个int，rank_loads为2个int，
+    dispatch_and_return_payload_bytes为int字节，biased_selection为2个int，
+    unbiased_mixing_weights为2个float，scope为str；不通信、不打印。
+    """
     x = torch.tensor([[1., 2.], [3., 4.], [5., 6.], [7., 8.]], dtype=torch.float64)
     indices = torch.tensor([[0, 2], [0, 1], [0, 3], [0, 1]])
     weights = torch.tensor([[0.75, 0.25]]*4, dtype=torch.float64, requires_grad=True)

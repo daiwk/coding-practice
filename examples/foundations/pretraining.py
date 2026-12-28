@@ -14,6 +14,12 @@ from ._runner import run
 
 
 def packing_demo():
+    """无形参：种子59用两文档[5,6,2]/[7,2]装到长度6，验证隔离与独立前向。
+
+    返回dict中tokens/labels_already_shifted/positions为1×6 int表，
+    visible_key_count为6个int，input_utilization为float、supervised_targets为int，
+    两个error字段为float；设置种子并构造局部模型，不打印、不更新权重。
+    """
     torch.manual_seed(59)
     docs = [[5, 6, 2], [7, 2]]
     packed = pack_documents(docs, block_size=6)
@@ -41,6 +47,12 @@ def packing_demo():
 
 
 def accumulation_demo():
+    """无形参：种子61生成同一个PackedLM，对有效目标1/3的两个微批累积梯度。
+
+    返回dict：valid_targets_per_microbatch为[1,3]两个int，window_denominator为int，
+    correct_gradient_max_error/mean_of_micro_means_gradient_l2_error为float，
+    all_ignored_skips_optimizer_step为bool；会重置局部model.grad但不step或打印。
+    """
     torch.manual_seed(61)
     model = PackedLM().double()
     docs = [[5, 2], [7, 8, 9, 2]]
@@ -61,7 +73,12 @@ def accumulation_demo():
 
 
 def exposure(probabilities, budget, unique_tokens):
-    """预算与唯一量使用同一 token 单位；epoch 是期望曝光，不保证实际均匀覆盖。"""
+    """等长非空域配比/唯一token数列表 -> 每域(期望token量, 曝光轮数)元组列表。
+
+    probabilities为有限非负数、和接近1，budget>0、每域unique_tokens>0。
+    预算与唯一量使用同一token单位（可同时为Btoken）；epoch只是期望曝光，
+    不保证均匀覆盖。参数非法抛ValueError，不抽样、不修改列表。
+    """
     if len(probabilities) != len(unique_tokens) or not probabilities or budget <= 0:
         raise ValueError("同长非空配比与数据量，预算为正")
     if any(p < 0 or not math.isfinite(p) for p in probabilities) or not math.isclose(sum(probabilities), 1.):
@@ -72,6 +89,13 @@ def exposure(probabilities, budget, unique_tokens):
 
 
 def mixture_demo():
+    """无形参：配比网页/代码=.7/.3，预算100B、唯一量90B/10B，做抽样反例。
+
+    返回dict：domains为2个str；expected_Btokens_and_epochs为2个数值对，
+    seed67_equal_length_draw_counts为域名到次数int的dict，exact_dedup_before_after
+    为2个int，code_token_share_if_lengths_web2_code8为float，scope为str。
+    用局部random.Random(67)抽10000次，不改全局种子、不读取真实语料或打印。
+    """
     p = [0.7, 0.3]  # 网页、代码。以下以十亿 token 为单位。
     expected = exposure(p, budget=100, unique_tokens=[90, 10])
     assert expected[1] == (30., 3.)
@@ -94,13 +118,22 @@ def mixture_demo():
 
 
 def scaling_loss(n, d, *, e=1., a=3., b=12., alpha=0.5, beta=0.5):
-    """n、d 以十亿计；系数纯教学，不能作为真实训练质量预报。"""
+    """标量教学损失e+a/n**alpha+b/d**beta -> 数值标量（常规输入返回float）。
+
+    n为B参数、d为Btoken；a/b及幂指数alpha/beta均>0，e是常数底噪项。
+    非正受限参数报ValueError；不拟合数据、不改变状态，不能作为真实质量预报。
+    """
     if min(n, d, a, b, alpha, beta) <= 0:
         raise ValueError("参数、token、系数和幂指数为正")
     return e+a/n**alpha+b/d**beta
 
 
 def scaling_demo():
+    """无形参：固定ND=1000、合成系数3/12，核对最优点与预算×4的尺度变化。
+
+    返回dict的budget_FLOPs/optimal_Bparameters/optimal_Btokens/teaching_loss均为
+    float，单位分别FLOPs/B参数/Btoken/教学损失，scope为str；不训练或打印。
+    """
     # ND=1000 (B参数×Btoken) => 6e21 FLOPs，注意两个十亿相乘是1e18。
     nd, a, b = 1000., 3., 12.
     optimum = math.sqrt(nd)*a/b  # alpha=beta=1/2 的解析驻点
@@ -117,6 +150,13 @@ def scaling_demo():
 
 
 def data_scaling_demo():
+    """无形参：相同100字节与总NLL比较两种分词口径、扩词分母和重复收益假设。
+
+    返回dict：PPL_100tokens_50tokens为2个float；bits_per_byte_both、
+    old_probability_mass_after_vocab_extension、old_target_extra_nll为float；
+    loss_repeat_half_gain_single_no_gain按三种假设含3个float，scope为str。
+    只用合成标量和长度9/10的双精度logits，不读取语料、训练或打印。
+    """
     # 同一100字节文本、相同总NLL，分为100或50个token；PPL变而BPB不变。
     total_nll, byte_count = 100*math.log(2), 100
     ppls = [math.exp(total_nll/tokens) for tokens in (100, 50)]

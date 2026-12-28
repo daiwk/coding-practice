@@ -7,6 +7,11 @@ from .test_catalog import ROOT, validate_catalog
 
 
 def main():
+    """无形参：读取并校验本目录catalog，从仓库根逐条启动声明的Python入口。
+
+    每个子进程限60秒并须输出JSON对象；打印逐条状态及计数汇总，不写报告文件。
+    返回退出码int：任一执行失败为1，否则0；reading仅记录、不启动子进程。
+    """
     rows = validate_catalog()
     passed, failed, reading = [], [], []
     for row in rows:

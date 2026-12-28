@@ -10,6 +10,13 @@ from .model import ModelConfig, TinyLM, causal_mask, manual_attention, rope
 
 
 def check(device):
+    """在torch.device指定设备验证前向/梯度、RoPE、未来屏蔽与分块缓存。
+
+    内部设种子，Q/K/V=[2,4,7,16]双精度，对同一个上游梯度比较三组导数；
+    TinyLM测试用long[2,11]，先缓存6再读5个token。返回dict：device为str，
+    三个检查状态为'passed'，cached_chunk_max_error为manual/sdpa两个float。
+    失败抛断言；会重设全局随机种子与线程数4，但不打印、保存或更新参数。
+    """
     # 小矩阵+double用于验证公式；与性能基准的低精度、大矩阵条件分开。
     seed_all()
     q, k, v = [torch.randn(2, 4, 7, 16, device=device, dtype=torch.float64,
@@ -33,6 +40,8 @@ def check(device):
                                q.norm(dim=-1))
     # <R_(m+s)q, R_(n+s)k> = <R_m q, R_n k>
     qr, kr = q[..., :1, :], k[..., :1, :]
+    # m/n为标量位置；qr/kr=[2,4,1,16]，只沿通道sum(-1)得[2,4,1]，
+    # 因此逐样本逐头验证相对位置，不把不同头的误差相互抵消。
     dot = lambda m, n: (rope(qr, torch.tensor([m], device=device)) *
                         rope(kr, torch.tensor([n], device=device))).sum(-1)
     torch.testing.assert_close(dot(3, 9), dot(13, 19))
@@ -53,12 +62,21 @@ def check(device):
 
 
 def benchmark(device, length, repeats):
+    """无反向的耗时实验：device为设备，length为序列长，repeats为计时次数。
+
+    CLI保证两个整数>0；内部随机Q/K/V=[2,4,length,32]，不固定本函数的种子。
+    返回dict含length(int)、dtype(str)、forward_only两后端记录及note(str)；
+    每后端ms为平均毫秒float，peak_allocated_mib为CUDA峰值MiB或CPU的None。
+    会同步设备、重置CUDA峰值计数，但不打印、不保证选择FlashAttention。
+    """
     # 旧GPU可能没有原生BF16；与训练一样回退FP32，避免硬件相关报错。
     dtype = torch.bfloat16 if device.type == "cuda" and torch.cuda.is_bf16_supported() else torch.float32
     q, k, v = [torch.randn(2, 4, length, 32, device=device, dtype=dtype) for _ in range(3)]
     mask = causal_mask(length, length, device)
     results = {}
     with torch.inference_mode():
+        # 两个零参数闭包共享同一Q/K/V；均返回[2,4,length,32]，
+        # 区别仅是显式mask的手算路径与SDPA因果路径，避免把数据差异混入计时。
         for name, fn in {"manual": lambda: manual_attention(q, k, v, mask),
                          "sdpa": lambda: F.scaled_dot_product_attention(q, k, v,
                                                                        is_causal=True)}.items():
@@ -80,6 +98,11 @@ def benchmark(device, length, repeats):
 
 
 def main():
+    """无形参CLI：解析device/benchmark/length/repeats/output，返回None。
+
+    总会先check；--benchmark才额外计时，--output可写JSON，report也打印结果。
+    非正长度/次数经argparse退出；模块导入不会运行本入口。
+    """
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--device", default="auto")
     p.add_argument("--benchmark", action="store_true")
