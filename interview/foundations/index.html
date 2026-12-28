@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="可运行的中文基座与预训练面试练习：注意力数值契约、RoPE/GQA缓存、文档打包与梯度尺度。">
+  <title>基座与预训练 · 从白板到数值证据</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="demo.js"></script><script defer src="page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="top"><span class="brand">CODING PRACTICE / FOUNDATIONS</span><a href="../index.html">← 面试总览</a></header>
+<div class="layout">
+<aside><nav aria-label="本页目录"><span class="nav-title">学习路径</span><a href="#start">01 · 先有证据</a><a href="#attention">02 · 注意力契约</a><a href="#packing">03 · 打包与目标</a><a href="#diagnose">04 · 调试与追问</a><a href="#verify">05 · 运行与自评</a><a href="#sources">06 · 一手资料</a></nav></aside>
+<main id="main">
+<div class="hero"><span class="eyebrow">基座模型 / 预训练 / 正确性工程</span><h1>会写公式之后，<br>让实现经得起反例。</h1><p class="lead">从一个 NaN、一张错位的因果 mask、一次被悄悄改权重的梯度开始。两组可讲、可练、可验证的中文面试实验，不下载模型，不需要 GPU。</p><div class="tags"><span class="tag">中阶 → 进阶</span><span class="tag">CPU · PyTorch</span><span class="tag">24 项数值测试</span><span class="tag">无服务端 / 本地交互</span></div></div>
+<section id="start"><span class="number">01 / 定位</span><h2>不重写已有好内容，补齐组合边界</h2><p>原库已经实现 <a href="../../llm_lab/model.py">RoPE / GQA / KV cache 小模型</a> 和 <a href="../../llm_lab/attention.py">手写 / SDPA 的输出与梯度对拍</a>。本课专练更容易在面试与调试中拉开差距的边界契约；并行、通信、内核和性能专题交给 systems。</p><div class="cards"><div class="card"><span class="number">A · 60–90 分钟建议</span><h3><a href="#attention">分块解码为何不一致？</a></h3><p>全屏蔽行、稳定 softmax、GQA 复制顺序、RoPE 位置与紧凑缓存。先写反例，再建立前向与梯度证据。</p><a href="ATTENTION.md">完整讲义与参考答案 →</a></div><div class="card"><span class="number">B · 75–120 分钟建议</span><h3><a href="#packing">Loss 降了，目标对了吗？</a></h3><p>文档 packing 的两条泄漏路径、已对齐标签、不等有效 token 的梯度累积，以及零目标更新。</p><a href="PACKING.md">完整讲义与参考答案 →</a></div></div><p class="meta">先修：张量矩阵乘法、softmax 与链式法则。建议先独立实现，再看参考；时间是练习预算，不是跑分。<a href="RECOVERY.md">原库结构、恢复决策与各岗位差距</a>。</p></section>
+
+<section id="attention"><span class="number">02 / 练习 A</span><h2>从一张非方形 mask 开始</h2><div class="notice"><strong>白板题：</strong>Q=[B,Hq,T,D]，K/V=[B,Hkv,S,D]。定义 True=可见，支持全屏蔽行，并证明整段前向与先3后2的 cache 前向等价。</div><h3>推导：稳定性是计算顺序，不是事后补丁</h3><div class="formula">score = QKᵀ / √D                 # [B,Hq,T,S]
+pⱼ = exp(sⱼ − max(s)) / Σₖ exp(sₖ − max(s))
+output = pV                      # [B,Hq,T,D]</div><p>减去行最大值不改变概率，却把最大指数压到1。不可见处先置 −∞。若整行不可见，max=−∞，直接相减仍会 NaN；本课显式约定<strong>空行概率、读出和该行 Q 梯度为0</strong>。输入本身的 NaN/Inf 应报错，不做静默“修复”。半精度路径先升 FP32 再点积，不能等 score 溢出后才转换。</p>
+<pre><code>masked = scores.masked_fill(~allowed, -torch.inf)
+m = torch.where(allowed.any(-1, keepdim=True),
+                masked.amax(-1, keepdim=True), 0.0)
+w = (masked - m).exp()
+p = w / w.sum(-1, keepdim=True).clamp_min(1.0)</code></pre>
+<h3>操作：故意忘掉 cache offset</h3><div class="demo" id="attention-demo"><div class="controls"><label>旧缓存 C <select id="offset"><option>0</option><option>1</option><option selected>3</option><option>5</option></select></label><label>新块 T <select id="chunk"><option>1</option><option selected>2</option><option>3</option></select></label><label><input type="checkbox" id="wrong-offset">注入错误：忽略 C</label></div><div class="scroll"><table class="matrix" id="cache-mask" aria-label="缓存因果可见性矩阵"></table></div><output class="result" id="mask-result" aria-live="polite"></output><hr><label><input type="checkbox" id="empty-row">将 [10000,10001] 的两个 key 全屏蔽</label><output class="result" id="softmax-result" aria-live="polite"></output></div>
+<noscript><p class="notice warning">交互需启用 JavaScript。默认 C=3,T=2 的 mask 为 [11110;11111]，可见数 [4,5]；可直接运行 Python 测试验证。</p></noscript>
+<h3>状态变化：K 只旋转一次，存储不展开</h3><div class="formula">positions = C ... C+T−1
+Qnew, Knew → RoPE → append(Krot_old, Krot_new)
+Vnew 不旋转 → append(Vold, Vnew)
+可见性：key j ≤ C+i
+每层新 cache = [B,Hkv,C+T,D] × 2 个张量</div><p>RoPE 的二维旋转满足 (R(m)q)ᵀR(n)k = qᵀR(n−m)k。旧 K 已旋转，不能再转；新块不能从0重启位置。GQA 中相邻一组 Q 头共享一个 KV 头，计算参考用 <code>repeat_interleave</code>，但 cache 保留 Hkv 头。本课是<strong>相邻通道配对</strong>，不能随意替换已有模型的 split-half 布局。</p><p>显式 attention 算术量 O(B·Hq·T·S·D)，score 存储 O(B·Hq·T·S)。每层紧凑 cache 占 <code>2·B·Hkv·S·D·每元素字节数</code>；示例 1×2×5×8、FP64 为 <strong>1280字节/层</strong>，不含计算时的 KV 临时展开。</p><details><summary>面试追问：T=1 可以完全不带 mask 吗？</summary><p>单请求、所有 key 都是有效过去 token 时可以；有 padding、预分配无效槽或滑动窗口时仍须表达长度/可见性。分块 T&gt;1 不能忽略块内未来位置。SDPA 的非方形 causal 为左上对齐，本课显式 mask 避免误用。</p></details><p><a href="attention_lab.py">参考实现</a> · <a href="test_attention.py">11 项数值与错误案例测试</a>：同一上游梯度对拍 Q/K/V，复数 RoPE 参考，MHA/GQA/MQA，多种 chunk 划分，cache 位置错误负对照。</p></section>
+
+<section id="packing"><span class="number">03 / 练习 B</span><h2>EOS 是 token，不是隔离墙</h2><div class="notice"><strong>白板题：</strong>A=[5,6,2]，B=[7,2]，2为 EOS，pad=0，block 长8。要求独立文档训练语义：同一行 packing，但不可跨文档读取，也不可训练 EOS_A→B 首 token。</div><p>必须同时设计<strong>可见性、监督目标、位置</strong>。前者决定读什么，后者决定优化什么。文档末尾的前一个 token 仍需预测 EOS；EOS 所在位置没有本文档内的下一个 token，因此 label=−100。当前 label 已对齐 logit，不能再 shift。</p><div class="formula">M[i,j] = same_document(i,j) AND real(i) AND real(j) AND j≤i
+labels[i] = next token inside the same document, else −100
+positions = reset per document; padding position is irrelevant</div>
+<div class="demo" id="packing-demo"><div class="controls"><label><input type="checkbox" id="isolate" checked>块对角因果 mask</label><label><input type="checkbox" id="boundary" checked>屏蔽跨文档目标</label></div><div class="scroll"><table class="matrix" id="pack-mask" aria-label="打包文档的可见性矩阵"></table></div><output class="result output" id="pack-result" aria-live="polite"></output><h3>微批平均，也会悄悄改目标</h3><p>假设两微批<strong>各自的每 token 平均梯度</strong>为2和−1，试改有效目标数。这里是标量推导演示，不冒充 PyTorch 小模型实测梯度。</p><div class="controls"><label>微批1目标数 <input id="count-one" type="number" min="1" max="16" value="1"></label><label>微批2目标数 <input id="count-two" type="number" min="1" max="16" value="3"></label></div><output class="result" id="gradient-result" aria-live="polite"></output></div>
+<h3>推导：先加总，再归一化</h3><div class="formula">Sₖ = 第k微批的 NLL 总和（nat），Nₖ = 有效目标数
+L = Σₖ Sₖ / Σₖ Nₖ                 # nat / 目标 token
+∇L = Σₖ ∇Sₖ / N_total
+不是 (1/K) Σₖ (Sₖ/Nₖ)，除非各 Nₖ 相等</div><p>全窗口0目标时，返回 None 并跳过优化器步；0梯度也可能触发 Adam 动量或 AdamW 衰减。正确顺序：<code>zero_grad → 累积 → AMP unscale（如使用）→ finite 检查 → clip一次 → step</code>。本课是 FP32/FP64 CPU 数值实验，不声称实测了 AMP 训练。</p><p>逐篇与 packed 的有效 logits、NLL 总和、参数梯度必须一致。替换 A 后 B 的 logits 必须不变；只使用普通 causal mask 会失败。实现是顺序整篇装箱，超长明确拒绝，单 EOS 文档合法但无目标。装箱 O(总 token)，显式 mask 存储 O(BL²)，减少 padding 不自动证明更快。</p><details><summary>追问：纯 RoPE 下，位置不重置就一定泄漏吗？</summary><p>不是。如果隔离正确且只用原生 RoPE，同一文档所有位置加一个常数不改变相对位置内积。本课测试也验证这一点。重置是独立文档的可移植契约；绝对位置/位置相关缩放模型需重验。把所有 token 位置都设0则会破坏文档内部相对位置。</p></details><details><summary>追问：连续流预训练不加文档隔离，就是错误吗？</summary><p>要看目标。有些方案有意学习连续流；本题明确定义独立文档语义。先明确训练目标，再谈泄漏。train/val 的文档级去重和划分应先于 packing，当前练习不替代语料治理。</p></details><p><a href="packing_lab.py">参考实现</a> · <a href="test_packing.py">13 项边界与梯度检查</a> · <a href="PACKING.md">完整推导、超长文档权衡与参考答案</a></p></section>
+
+<section id="diagnose"><span class="number">04 / 从症状到证据</span><h2>先构造最小反例，再改实现</h2><div class="scroll"><table><thead><tr><th>症状</th><th>先查</th><th>可证伪断言</th></tr></thead><tbody><tr><td>padding 后 NaN</td><td>全屏蔽行、QK计算 dtype、输入有限性</td><td>空行概率/输出/Q梯度全0；不能 NaN×0</td></tr><tr><td>prefill 对，decode 错</td><td>绝对 query 位置和 K 是否重复旋转</td><td>C=3,T=2 的可见数=[4,5]，full/chunk 对拍</td></tr><tr><td>packing 后 loss 反常变低</td><td>attention 与 label 两条边界</td><td>替换 A 不改变 B；EOS_A 不监督 B 首 token</td></tr><tr><td>padding 比例影响梯度尺度</td><td>整窗口有效目标分母</td><td>1/3 目标微批累积 = 合并 token mean 梯度</td></tr></tbody></table></div><form class="quiz" id="quiz"><fieldset><legend>现场判断：独立文档 packing 至少需要什么？</legend><label><input type="radio" name="answer" value="eos" required>插入 EOS 即可</label><label><input type="radio" name="answer" value="labels">仅把 EOS 位置标签设为 −100</label><label><input type="radio" name="answer" value="both">块对角因果可见性 + 同文档 next-token 标签</label><button type="submit">检查答案</button></fieldset><output id="quiz-result" class="result" aria-live="polite">选一个方案，再解释它切断了哪条错误路径。</output></form></section>
+
+<section id="verify"><span class="number">05 / 可重复验证</span><h2>能运行，也能解释为什么通过</h2><p>从仓库根目录运行，需已有 Python ≥3.10 和 PyTorch ≥2.5,&lt;3。没有下载/安装副作用；Node 测试仅需已有 Node.js。</p><pre><code>CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python -m unittest discover \
+  -s interview/foundations -p 'test_*.py' -v
+CUDA_VISIBLE_DEVICES='' python -m interview.foundations.attention_lab
+CUDA_VISIBLE_DEVICES='' python -m interview.foundations.packing_lab
+node --test interview/foundations/test_demo.cjs</code></pre><p>本工作区 Python 3.12.4 / PyTorch 2.9.1 CPU：24项数值 + 3项静态入口测试通过，Node纯函数测试6项通过。当前环境无浏览器，未做浏览器端到端或截图验收。A 的 SDPA 最大误差约2.22e−16，chunk/full为0；B 的 packed/独立 NLL 总和差约8.88e−16，示例 NLL为2.5426173265 nat/目标 token。仅证明此小样例正确性，<strong>不代表收敛、语言能力或任何 GPU 性能</strong>。</p><div class="rubric"><div><strong>0分 · 术语层</strong><p>会说“有 mask、用 cache、做归一化”，但画不出具体形状或失败样例。</p></div><div><strong>1分 · 推导层</strong><p>能画非方形 mask，填好标签与位置，推导 ΣS/ΣN，解释状态变化。</p></div><div><strong>2分 · 证据层</strong><p>能写错误负对照，比较前向与梯度，并主动声明生产与实验边界。</p></div></div><p class="meta">按稳定性、cache、packing、归一化四项各评0–2分；6分掌握主线，8分仍需生产追问。自评不是招聘通过标准。完整命令、限制与资料在 <a href="README.md">README</a>。</p></section>
+
+<section id="sources"><span class="number">06 / 可核对的一手资料</span><h2>从原理回到接口契约</h2><ul><li><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> §3.2.1：缩放点积。</li><li><a href="https://arxiv.org/abs/2104.09864">RoFormer / RoPE</a>：旋转位置内积；<a href="https://arxiv.org/abs/2305.13245">GQA</a>：分组共享 KV。</li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">PyTorch SDPA</a>：bool mask、非方形 causal 与 dropout。</li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html">CrossEntropyLoss</a> 与 <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html">clip_grad_norm_</a>：计数与范数语义。</li><li><a href="https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping">AMP 梯度裁剪示例</a>：先 unscale 再 clip。</li></ul><p class="meta">阅读层次参考 <a href="https://daiwk.github.io/auto-research/">Auto Research</a> 的主题与证据组织，练习反馈参考 <a href="https://daiwk.github.io/mock-interview/">Mock Interview</a>；只读参考，不复制代码。本页没有公司真题来源声明，也没有未完成按钮。</p></section>
+<footer><a href="../index.html">← 返回面试总览</a> · <a href="README.md">离线讲义与运行说明</a> · 页面不上传输入、不依赖外部字体或服务端；相对路径兼容 /coding-practice/ 子路径。</footer>
+</main></div>
+</body></html>
