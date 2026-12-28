@@ -13,6 +13,12 @@ def sampling_distribution(logits, temperature=1.0, top_k=None, top_p=1.0):
     返回与原词表同长的概率数组。平局按 token 下标升序，Top-p 保留
     第一个令累计概率达到阈值的 token；不使用“累计值 > p 就删除当前项”
     的错误写法。T=0 不代入公式，贪心需要调用者显式另选 argmax。
+
+    logits是长度V>0的有限实数序列，不是已经归一化的概率；正温度缩放分差。
+    top_k=None不按个数截断，否则须为1..V的整数；top_p在(0,1]。
+    返回长度V的list[float]，仍按原token ID排列，被删项为0、总和为1，
+    并非按概率降序返回。这里只算分布、不抽样、不改输入或全局随机状态。
+    例如log([.5,.3,.15,.05])且p=.8返回[.625,.375,0,0]。
     """
     if not logits or not all(math.isfinite(x) for x in logits):
         raise ValueError("logits 必须是非空有限数列")
@@ -28,6 +34,8 @@ def sampling_distribution(logits, temperature=1.0, top_k=None, top_p=1.0):
     weights = [math.exp((logits[i] - maximum) / temperature) for i in order]
     total = math.fsum(weights)
     kept, cumulative = [], 0.0
+    # order/weights按分数降序；此处的累计质量分母是top-k留下的total，
+    # 不是原全词表质量，因此同时启用k/p时处理顺序会改变支持集。
     for index, weight in zip(order, weights):
         kept.append((index, weight))
         cumulative = math.fsum((cumulative, weight / total))
@@ -43,7 +51,12 @@ def sampling_distribution(logits, temperature=1.0, top_k=None, top_p=1.0):
 
 
 def inverse_cdf(probabilities, u):
-    """把固定抽样点 U∈[0,1) 落入半开 CDF 区间；零概率项不可被选中。"""
+    """把U∈[0,1)落入词表顺序的半开CDF区间，返回一个int token下标。
+
+    probabilities是长度V>0、非负有限且和约等于1的序列，不要求降序；
+    u由调用者提供，本函数不产生随机数。对[.625,.375]，u<.625选0，
+    u=.625选1；概率0的项即使恰好处于边界也不可入选。非法输入抛ValueError。
+    """
     if (not probabilities or not 0 <= u < 1 or
             any(not math.isfinite(p) or p < 0 for p in probabilities) or
             not math.isclose(math.fsum(probabilities), 1.0, abs_tol=1e-12)):
@@ -63,9 +76,13 @@ class Trie:
     不允许一条裸编码同时又是另一条编码的前缀，否则“此处结束”缺少一个
     模型概率，不能把prefix事件与完整序列事件混排。EOS作为普通token显式
     建树和打分，不在到叶子时偷偷补一个概率为1的模型终止事件。
+
+    children把tuple前缀映射到下一token的set，terminals存完整编码tuple。
+    token须可哈希；束搜索还要求token之间及同长路径可排序以打破平局。
     """
 
     def __init__(self, sequences):
+        """遍历非空编码序列，保存节点与终止叶；拒绝空码或裸码前缀冲突，无返回值。"""
         self.children = {}
         self.terminals = set()
         for sequence in sequences:
@@ -86,6 +103,13 @@ def constrained_beam(trie, conditional, width, local_normalize=False):
     conditional(prefix) 返回完整词表的条件概率字典，而非已过滤分布。
     到终止叶子后加入完成队列、不再展开，不混用长度惩罚。
     有限 Trie 保证终止。此处 beam 仅剪裁活跃前缀，返回全部已完成路径。
+
+    trie为Trie对象；conditional接收tuple前缀，返回{token:非负有限概率}，
+    全词表质量须为1，缺失的合法token视为0；width是正整数活跃束宽。
+    local_normalize=False累加原log概率，True每步再减log(合法质量)。
+    返回list[(完整token tuple,累计log分数float)]，按分数降序、同分按
+    路径字典序；返回数不一定等于width，死分支可能使结果为空。不缓存KV，
+    也不添加长度惩罚；若conditional自身有副作用，本函数不会隔离它。
     """
     if not isinstance(width, int) or width <= 0:
         raise ValueError("width 必须为正整数")
@@ -108,6 +132,8 @@ def constrained_beam(trie, conditional, width, local_normalize=False):
             for token in sorted(children):
                 probability = distribution.get(token, 0.0)
                 if probability > 0:
+                    # 同一前缀的子节点共用z，但不同前缀的z不同。
+                    # 如B下唯一合法项原概率.1，局部概率变1，可反转完整路径排名。
                     increment = math.log(probability) - (math.log(z) if local_normalize else 0)
                     expanded.append((prefix + (token,), score + increment))
         active = sorted(expanded, key=lambda row: (-row[1], row[0]))[:width]
@@ -121,6 +147,12 @@ def best_of_n_exact(n, success_rates, tpr, fpr):
     每个候选有(正确性,验证标记)四类。选择器优先从标记通过者均匀选择；
     若都未通过则在全部候选中均匀选择。同分随机的期望用比例精确计算。
     这是题目难度混合的概率模型，不是实际 LLM 或 verifier 质量评测。
+
+    n为1..8整数；success_rates是非空题型成功率序列，tpr/fpr分别是正确/
+    错误候选被验证通过的概率，均在[0,1]。返回dict：oracle是真实题型混合下
+    候选覆盖概率，selected是最终选中正确答案的概率，iid_marginal_oracle
+    是忽略题型相关性的独立近似，最后两个整数是每题候选/验证次数。
+    无采样副作用；枚举量为题型数×4**n，所以限制小n，而非生产大N实现。
     """
     if not isinstance(n, int) or not 1 <= n <= 8:
         raise ValueError("枚举只用于 1..8 个小候选")
@@ -133,6 +165,8 @@ def best_of_n_exact(n, success_rates, tpr, fpr):
         oracle += 1 - (1 - p) ** n
         for outcomes in itertools.product(range(4), repeat=n):
             mass = math.prod(masses[i] for i in outcomes)
+            # passed只收验证通过者的“是否正确”，不是通过概率；空时才回退全池。
+            # sum(pool)/len(pool)是均匀打破同分的成功期望，再乘此联合事件的质量。
             passed = [labels[i][0] for i in outcomes if labels[i][1]]
             pool = passed or [labels[i][0] for i in outcomes]
             selected += mass * sum(pool) / len(pool)
@@ -142,6 +176,11 @@ def best_of_n_exact(n, success_rates, tpr, fpr):
 
 
 def sampling_case():
+    """以四项概率和局部seed17抽12次，断言p边界及先k后p；返回三个列表组成的字典。
+
+    无参数、不打印：probabilities与k2_p06长度4且按token ID顺序，
+    seed17_samples长度12、每项是实际抽到的ID，不返回文本。
+    """
     logits = [math.log(p) for p in [0.5, 0.3, 0.15, 0.05]]
     probabilities = sampling_distribution(logits, top_p=0.8)
     assert all(math.isclose(a, b, abs_tol=1e-12) for a, b in
@@ -156,6 +195,11 @@ def sampling_case():
 
 
 def beam_case():
+    """穷举小Trie的A1/A2/B1，对照两种评分与束宽1的剪枝；无参数、不打印。
+
+    返回dict中original/local各含3个(编码字符串,路径概率float)，按各自分数
+    降序；width1_local_winner是字符串。使用exp展示分数，不改变搜索的log累计。
+    """
     trie = Trie([("A", "1"), ("A", "2"), ("B", "1")])
     distributions = {(): {"A": .6, "B": .4}, ("A",): {"1": .6, "2": .4},
                      ("B",): {"1": .1, "2": .9}}
@@ -172,6 +216,11 @@ def beam_case():
 
 
 def best_of_n_case():
+    """固定N=4比较独立p=.4、共享难度和盲验证器，断言.8704上界不能当交付率。
+
+    无参数；返回perfect_iid/shared_difficulty/blind_verifier三个子字典，
+    子字典字段同best_of_n_exact；仅精确概率枚举，不打印或调用真实模型。
+    """
     iid = best_of_n_exact(4, [.4], 1, 0)
     correlated = best_of_n_exact(4, [0, .8], 1, 0)
     blind = best_of_n_exact(4, [.4], .5, .5)
@@ -183,6 +232,7 @@ def best_of_n_case():
 
 
 def main():
+    """解析--case并打印所选分布/搜索/验证实验的JSON；不写文件，正常返回None。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["sampling", "beam", "best-of-n"], required=True)
     case = parser.parse_args().case

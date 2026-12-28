@@ -22,7 +22,10 @@ from .workflows import (Task, audio_buffer, budget_curve, generation_budget,
 
 
 class SamplingTests(unittest.TestCase):
+    """无共享模型状态的采样回归；各test仅接收self，断言成功返回None。"""
+
     def test_nucleus_boundary_and_order(self):
+        """用四项概率核验p=.8跨阈值项保留，以及先k后p会改变支持集。"""
         logits = [math.log(p) for p in [.5, .3, .15, .05]]
         self.assertEqual(sampling_distribution(logits, top_p=.8)[2:], [0, 0])
         self.assertAlmostEqual(sampling_distribution(logits, top_p=.8)[0], .625)
@@ -30,6 +33,7 @@ class SamplingTests(unittest.TestCase):
         self.assertGreater(sampling_distribution(logits, top_p=.6)[1], 0)
 
     def test_temperature_and_stable_ties(self):
+        """用同分和极端logit核验ID平局顺序、温度平滑及非法参数拒绝。"""
         self.assertEqual(sampling_distribution([1., 1., 1.], top_k=1), [1., 0., 0.])
         self.assertLess(sampling_distribution([10000., 9999.], 2)[0],
                         sampling_distribution([10000., 9999.], .5)[0])
@@ -39,6 +43,7 @@ class SamplingTests(unittest.TestCase):
                 sampling_distribution([1., 2.], **kwargs)
 
     def test_inverse_cdf_half_open_and_zero_mass(self):
+        """在U=0、.625及紧邻1处核验半开CDF、零质量跳过和分布校验。"""
         self.assertEqual(inverse_cdf([0, .625, .375, 0], 0), 1)
         self.assertEqual(inverse_cdf([0, .625, .375, 0], .625), 2)
         self.assertEqual(inverse_cdf([0, .625, .375, 0], math.nextafter(1., 0.)), 2)
@@ -47,12 +52,16 @@ class SamplingTests(unittest.TestCase):
 
 
 class ConstraintTests(unittest.TestCase):
+    """固定小Trie的评分/搜索/EOS回归；不保存缓存，各test无返回值或外部副作用。"""
+
     @staticmethod
     def example(pa=.6):
+        """给首词概率pa返回三个前缀对应的全词表概率dict，B下合法质量固定.1。"""
         return {(): {"A": pa, "B": 1-pa}, ("A",): {"1": .6, "2": .4},
                 ("B",): {"1": .1, "2": .9}}
 
     def test_same_leaves_different_objectives(self):
+        """固定A1/A2/B1三叶，核验两种评分的赢家和总概率质量.64/1。"""
         trie = Trie([("A", "1"), ("A", "2"), ("B", "1")])
         raw = constrained_beam(trie, self.example().__getitem__, 3)
         local = constrained_beam(trie, self.example().__getitem__, 3, True)
@@ -63,6 +72,7 @@ class ConstraintTests(unittest.TestCase):
         self.assertAlmostEqual(sum(math.exp(s) for _, s in local), 1)
 
     def test_search_loss_not_score_definition(self):
+        """令首位P(A)=.45，核验束宽1先选B并错过全搜索最优A1。"""
         trie = Trie([("A", "1"), ("A", "2"), ("B", "1")])
         full = constrained_beam(trie, self.example(.45).__getitem__, 3)
         narrow = constrained_beam(trie, self.example(.45).__getitem__, 1)
@@ -70,6 +80,7 @@ class ConstraintTests(unittest.TestCase):
         self.assertEqual(narrow[0][0], ("B", "1"))
 
     def test_terminal_prefix_and_zero_legal_mass(self):
+        """用前缀冲突及显式EOS树检查终止概率.5计分、零合法质量不展开。"""
         with self.assertRaises(ValueError):
             Trie([("A",), ("A", "B")])
         trie = Trie([("A", "EOS"), ("A", "B", "EOS")])
@@ -82,7 +93,10 @@ class ConstraintTests(unittest.TestCase):
 
 
 class BestOfNTests(unittest.TestCase):
+    """只枚举离散事件、不调用模型的验证器回归；test断言成功均返回None。"""
+
     def test_perfect_blind_and_anti_verifier(self):
+        """固定p=.4、N=4枚举三类验证器，核验交付率与候选覆盖率的差别。"""
         ideal = best_of_n_exact(4, [.4], 1, 0)
         blind = best_of_n_exact(4, [.4], .5, .5)
         anti = best_of_n_exact(4, [.4], 0, 1)
@@ -93,6 +107,7 @@ class BestOfNTests(unittest.TestCase):
             self.assertLessEqual(result["selected"], result["oracle"] + 1e-12)
 
     def test_correlation_and_extremes(self):
+        """用共享难度0/.8及全对、全错、单候选边界核验Best-of-N概率。"""
         correlated = best_of_n_exact(4, [0, .8], 1, 0)
         self.assertLess(correlated["oracle"], correlated["iid_marginal_oracle"])
         self.assertEqual(best_of_n_exact(4, [0], 1, 0)["selected"], 0)
@@ -101,7 +116,10 @@ class BestOfNTests(unittest.TestCase):
 
 
 class ResourceTests(unittest.TestCase):
+    """纯整数资源分类账回归，无张量状态；每项测试只断言、不打印并返回None。"""
+
     def test_round_up_window_and_shared_copies(self):
+        """用压缩、窗口、共享三项手算450字节，核验空历史仍计固定状态。"""
         terms = [CacheTerm("compressed", 2, 10, compression=4),
                  CacheTerm("window", 5, 10, window=3),
                  CacheTerm("shared", 12, 7, shared=True)]
@@ -112,6 +130,7 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(zero["total_bytes"], 24)
 
     def test_memory_counterexamples(self):
+        """检查短历史和零层共享的字节账，拒绝零压缩率及重复类别名。"""
         self.assertEqual(cache_breakdown(2, 1, [CacheTerm("local", 5, 1, window=3)])["total_bytes"], 10)
         # 层间共享不等于并发请求共享；零层也不应凭shared造出一个副本。
         self.assertEqual(cache_breakdown(10, 1, [CacheTerm("none", 0, 99, shared=True)])["total_bytes"], 0)
@@ -121,6 +140,7 @@ class ResourceTests(unittest.TestCase):
             cache_breakdown(10, 1, [CacheTerm("duplicate", 1), CacheTerm("duplicate", 2)])
 
     def test_fixed_token_budget_and_tail(self):
+        """核验固定token预算的长度成本比例，按4/4/2精算10-token尾块。"""
         self.assertEqual(attention_budget(2**20, 8192, 4096)["forward_flops"],
                          8 * attention_budget(2**20, 1024, 4096)["forward_flops"])
         tail = attention_budget(10, 4, 2)
@@ -131,13 +151,21 @@ class ResourceTests(unittest.TestCase):
 
 
 class AttentionTests(unittest.TestCase):
+    """CPU浮点注意力/缓存回归，张量在各test内构造；成功返回None，不持久化模型。"""
+
     def test_latent_forward_and_gradients(self):
+        """用seed19的float64矩阵对照MLA内容输出[2,5]及四项梯度。
+
+        Q/latent/Uk/Uv分别为[2,6]/[7,3]/[3,6]/[3,5]，另证sqrt(3)误缩放不等价。
+        """
         generator = torch.Generator().manual_seed(19)
         q, c, uk, uv = [torch.randn(*s, generator=generator, dtype=torch.float64, requires_grad=True)
                         for s in [(2, 6), (7, 3), (3, 6), (3, 5)]]
         direct = ((q @ (c @ uk).T / math.sqrt(6)).softmax(-1) @ (c @ uv))
         absorbed = latent_attention(q, c, uk, uv)
         torch.testing.assert_close(direct, absorbed)
+        # 两条图对同一个平方和标量求导，四个梯度依次与q/c/uk/uv形状一致。
+        # retain_graph只为共享叶张量的第二次求导保留图，不是在累积参数更新。
         g1 = torch.autograd.grad(direct.square().sum(), (q, c, uk, uv), retain_graph=True)
         g2 = torch.autograd.grad(absorbed.square().sum(), (q, c, uk, uv))
         for left, right in zip(g1, g2):
@@ -147,6 +175,7 @@ class AttentionTests(unittest.TestCase):
         self.assertFalse(torch.allclose(wrong, direct))
 
     def test_sparse_causal_and_all_positions_reference(self):
+        """以单维查询和3行KV核验未来高分不可见、选满2个位置等于dense。"""
         q = torch.tensor([1.], dtype=torch.float64)
         keys = torch.tensor([[1.], [2.], [100.]], dtype=torch.float64)
         values = keys.clone()
@@ -158,6 +187,7 @@ class AttentionTests(unittest.TestCase):
             indexed_attention(q, keys, values, torch.ones(3), 3, 2)
 
     def test_ring_buffer_real_reuse(self):
+        """用容量1的单维缓存写入8次，核验位置7的KV和底层地址真实复用。"""
         self.assertEqual(window_case()["final_positions"], [6, 7, 8])
         cache = WindowCache(1, 1, 1)
         with self.assertRaises(ValueError):
@@ -171,7 +201,10 @@ class AttentionTests(unittest.TestCase):
 
 
 class TrainingTests(unittest.TestCase):
+    """监督边界与损失计权回归；无共享参数，各test只断言和求局部梯度、返回None。"""
+
     def test_mtp_documents_padding_and_gradient_mask(self):
+        """构造含两文档和padding的[1,5]序列，核验三头计数[2,0,0]及梯度屏蔽。"""
         tokens = torch.tensor([[0, 1, 0, 1, -100]])
         docs = torch.tensor([[0, 0, 1, 1, -1]])
         heads = [torch.zeros(1, 5, 2, dtype=torch.float64, requires_grad=True) for _ in range(3)]
@@ -183,6 +216,7 @@ class TrainingTests(unittest.TestCase):
         self.assertTrue(torch.equal(heads[0].grad[0, 3:], torch.zeros(2, 2, dtype=torch.float64)))
 
     def test_mtp_no_crossing_repeated_document_ids(self):
+        """用文档ID序列0/0/1/0/0核验不可跨段配对，拒绝无主任务标签的批次。"""
         tokens = torch.tensor([[0, 1, 0, 1, 0]])
         docs = torch.tensor([[0, 0, 1, 0, 0]])
         _, _, counts = mtp_loss([torch.zeros(1, 5, 2)] * 4, tokens, docs)
@@ -192,6 +226,7 @@ class TrainingTests(unittest.TestCase):
                      torch.zeros(1, 1, dtype=torch.long))
 
     def test_mtp_auxiliary_weight_changes_only_auxiliary_gradients(self):
+        """对[1,4,2]两头logits设辅助权重0，核验计数3/2且仅主头梯度非零。"""
         tokens = torch.tensor([[0, 1, 0, 1]])
         docs = torch.zeros_like(tokens)
         heads = [torch.zeros(1, 4, 2, requires_grad=True) for _ in range(2)]
@@ -202,11 +237,13 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(heads[1].grad.abs().sum().item(), 0)
 
     def test_mixed_groups(self):
+        """手算p=.5、组大小4的混合概率.875，核验全对/全错/单候选边界。"""
         self.assertEqual(mixed_group_probability(.5, 4), .875)
         for p, size in [(0, 4), (1, 4), (.3, 1)]:
             self.assertAlmostEqual(mixed_group_probability(p, size), 0)
 
     def test_dapo_mask_denominator_and_local_mean_counterexample(self):
+        """在[2,3]贡献张量中分别留1和3项，核验分母差异及NaN/inf屏蔽梯度。"""
         mask = torch.tensor([[True, False, False], [True, True, True]])
         terms = torch.tensor([[1., float("nan"), float("inf")], [3., 3., 3.]], requires_grad=True)
         response = aggregate_policy_terms(terms, mask, "response")
@@ -221,7 +258,10 @@ class TrainingTests(unittest.TestCase):
 
 
 class StateTests(unittest.TestCase):
+    """状态序列的数值/梯度回归，无跨测试缓存；test断言通过后返回None。"""
+
     def test_zero_one_and_nonzero_initial(self):
+        """用[3,2]输入、非零[2]初态核验保留率0/1/混合及块长1/2/5的等价性。"""
         x = torch.tensor([[1., -2.], [0., 1.], [2., 1.]], dtype=torch.float64)
         initial = torch.tensor([2., 3.], dtype=torch.float64)
         for a in [torch.zeros(3), torch.ones(3), torch.tensor([.8, 0., 1.])]:
@@ -234,6 +274,7 @@ class StateTests(unittest.TestCase):
         torch.testing.assert_close(scan(x, torch.ones(3).double(), initial), x.cumsum(0) + initial)
 
     def test_chunk_gradients_and_empty_stream(self):
+        """以seed7的float64流[7,2]分3/3/1块，对照三项梯度并检查空流[0,2]。"""
         generator = torch.Generator().manual_seed(7)
         x = torch.randn(7, 2, generator=generator, dtype=torch.float64, requires_grad=True)
         a = torch.full((7,), .8, dtype=torch.float64, requires_grad=True)
@@ -248,7 +289,10 @@ class StateTests(unittest.TestCase):
 
 
 class DiffusionTests(unittest.TestCase):
+    """脚本预测器的离散掩码状态机回归，非语言质量评测；test均无返回值。"""
+
     def test_schedule_confidence_and_nondivisible(self):
+        """从12和24个掩码核验4轮/5轮日程，首轮按置信度确认位置1/3/5。"""
         output = unmask([MASK] * 12, 4, toy_predictor)
         self.assertEqual([r["remaining_masks"] for r in output["trace"]], [9, 6, 3, 0])
         self.assertEqual(output["trace"][0]["confirmed_positions"], [1, 3, 5])
@@ -257,6 +301,7 @@ class DiffusionTests(unittest.TestCase):
         self.assertEqual(tail["processed_positions"], 120)
 
     def test_known_tokens_and_excess_rounds(self):
+        """用[9,MASK,MASK]检查5轮还原保护prompt，无掩码不调用且负ID被拒绝。"""
         initial = [9, MASK, MASK]
         result = unmask(initial, 5, toy_predictor)
         self.assertEqual(initial, [9, MASK, MASK])
@@ -266,6 +311,7 @@ class DiffusionTests(unittest.TestCase):
             unmask([MASK], 1, lambda _: [(MASK, .9)])
 
     def test_corruption_boundaries_and_seed(self):
+        """用ID列表[0,1,2,3]核验掩码概率0/1边界及同种子.5破坏可复现。"""
         tokens = [0, 1, 2, 3]
         self.assertEqual(corrupt(tokens, 0), tokens)
         self.assertEqual(corrupt(tokens, 1), [MASK] * 4)
@@ -273,7 +319,10 @@ class DiffusionTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    """预算、视频、缓冲、DAG的确定性回归；各test构造本地数据并返回None。"""
+
     def test_budget_curve_diminishing_returns(self):
+        """比较0/500/1000-token预算边际收益，区分超预算、显式结束和流耗尽。"""
         first, middle, last = [budget_curve(n) for n in [0, 500, 1000]]
         self.assertEqual(first["assumed_success"], .3)
         self.assertEqual(middle["think_seconds"], 10)
@@ -284,6 +333,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(generation_budget([], 1)["finish_reason"], "stream_exhausted")
 
     def test_video_half_open_and_invisible_short_event(self):
+        """用10秒视频和.5秒间隔核验20帧、空视频、短尾及.21到.29秒事件漏采。"""
         output = sample_video(10, .5, 256)
         self.assertEqual(output["frames"], 20)
         self.assertEqual(output["timestamps_seconds"][-1], 9.5)
@@ -293,6 +343,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(any(.21 <= t < .29 for t in output["timestamps_seconds"]))
 
     def test_buffer_starvation_and_jitter(self):
+        """用供给比.8及抖动到达序列区分持续欠载与延迟卡顿，拒绝倒序时间。"""
         slow = audio_buffer([(i * .5, .4) for i in range(1, 21)], .5)
         more_buffer = audio_buffer([(i * .5, .4) for i in range(1, 21)], 1.)
         self.assertGreater(slow["stall_seconds_before_last_arrival"], 0)
@@ -305,6 +356,7 @@ class WorkflowTests(unittest.TestCase):
             audio_buffer([(1., .5), (.5, .5)], 0)
 
     def test_dag_dependencies_parallelism_and_cycles(self):
+        """构造5节点DAG核验1/3槽工期29/15秒及依赖顺序，另检查串行链、空图、环。"""
         tasks = [Task("plan", 2), Task("a", 6, ("plan",)), Task("b", 8, ("plan",)),
                  Task("c", 10, ("plan",)), Task("merge", 3, ("a", "b", "c"))]
         self.assertEqual(schedule(tasks, 1)["makespan_seconds"], 29)
@@ -322,7 +374,10 @@ class WorkflowTests(unittest.TestCase):
 
 
 class CatalogTests(unittest.TestCase):
+    """目录映射与导入副作用检查；不更新catalog或生成索引，test成功返回None。"""
+
     def test_contract_and_imports_have_no_output_or_rng_effect(self):
+        """读取19条catalog核验字段与入口，重载模块时断言无输出且CPU RNG不变。"""
         root = Path(__file__).resolve().parents[2]
         catalog = json.loads(Path(__file__).with_name("catalog.json").read_text())
         self.assertEqual(len(catalog), 19)

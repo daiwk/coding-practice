@@ -19,6 +19,14 @@ def mtp_loss(logits_by_distance, tokens, documents, auxiliary_weight=.2):
     区间内每条相邻文档边都必须相同，防止跨文档取未来标签，甚至跨过一个
     不同文档再回到同ID。每头先按有效对数平均，再平均辅助头，不能按全体
     token混平均。独立logits仅隔离监督机制，未复现V3顺序MTP融合模块。
+
+    B是批中序列数、T是填充后的长度、V是词表大小；tokens须为int64 ID，
+    仅有效目标须在[0,V)，padding可为-100；documents是整数文档段ID。
+    logits_by_distance为非空浮点张量列表，输入设备一致；auxiliary_weight
+    为非负有限标量。返回(total,losses,counts)：total为零维可反传总损失，
+    losses是与头数相同的零维损失列表，counts是各头有效标签对数的int列表。
+    无有效标签的辅助头返回连图的0但不参与辅助平均，主头无标签则抛ValueError。
+    不调用backward、不更新参数，也不修改输入。8-token单文档前三头计7/6/5对。
     """
     if (tokens.ndim != 2 or documents.shape != tokens.shape or not logits_by_distance or
             not math.isfinite(auxiliary_weight) or auxiliary_weight < 0):
@@ -34,6 +42,8 @@ def mtp_loss(logits_by_distance, tokens, documents, auxiliary_weight=.2):
             for step in range(1, distance + 1):
                 valid = valid & (documents[:, step:step+available] == documents[:, :available])
             # 只gather有效对，padding处即使tokens=-100也不能拿来索引词表。
+            # valid=[B,T-h]同时索引前两维，将[B,T-h,V]压成[N_h,V]，
+            # targets对应[N_h]；cross_entropy最后在词表V上算分类并平均N_h项。
             predicted = logits[:, :available][valid]
             targets = tokens[:, distance:distance+available][valid]
         else:
@@ -51,14 +61,21 @@ def mtp_loss(logits_by_distance, tokens, documents, auxiliary_weight=.2):
 
 
 def mixed_group_probability(p, group_size):
-    """同题候选独立的伯努利假设；共享错误时不能直接套本式。"""
+    """返回一组独立候选至少一对一错的float概率，无随机采样。
+
+    单候选成功率p在[0,1]，group_size为正整数G；总概率减去全对p**G与
+    全错(1-p)**G。p=.5,G=4得.875，G=1恒为0；共享错误时不能直接套本式。
+    """
     if not 0 <= p <= 1 or not isinstance(group_size, int) or group_size < 1:
         raise ValueError("0 <= p <= 1；组大小为正整数")
     return 1 - p**group_size - (1 - p)**group_size
 
 
 def strict_answer_reward(answer, expected):
-    """最小严格格式验证器：不执行文本，不宽松匹配子串；不是数学等价判定器。"""
+    """比较候选字符串answer与标准字符串expected，完全相等返回1.0，否则0.0。
+
+    不去空白、不抽取子串、不执行文本；'04'对'4'也给0，故不是数学等价判定器。
+    """
     return float(answer == expected)
 
 
@@ -69,6 +86,11 @@ def aggregate_policy_terms(terms, completion_mask, level):
     response先在每条内部平均再平均；token把所有有效位置一次求和除总数。
     返回的是待最大化J，不加负号；训练loss需取-J。空回答拒绝而非偷偷除1。
     在分布式中这里的分子与分母都应全局汇总，不能每卡局部平均后等权相加。
+
+    terms为浮点[B,L]张量，B是回答数、L是填充后最大长度；completion_mask
+    为同设备同形状bool张量，True才计入。level仅接受'response'或'token'。
+    返回零维可反传张量，不修改输入；无效位置即使为NaN/inf也被替换为0。
+    例如4个有效token贡献1、12个贡献3，两种结果分别为2和2.5。
     """
     if terms.ndim != 2 or terms.shape != completion_mask.shape or completion_mask.dtype != torch.bool:
         raise ValueError("terms和bool完成掩码必须为相同二维形状")
@@ -77,6 +99,8 @@ def aggregate_policy_terms(terms, completion_mask, level):
         raise ValueError("每条回答至少一个有效token")
     # masked_fill而非乘0：无效位置允许有NaN/inf，不得污染有效项的求和。
     sums = terms.masked_fill(~completion_mask, 0).sum(-1)
+    # sums/lengths均是[B]；response先各除各的长度再平均B条回答。
+    # token先把B个分子和分母各自相加，不能把每条均值再次等权平均。
     if level == "response":
         return (sums / lengths).mean()
     if level == "token":
@@ -85,6 +109,13 @@ def aggregate_policy_terms(terms, completion_mask, level):
 
 
 def mtp_case():
+    """构造交替0/1的[1,8]序列与三个[1,8,2]独立头，核验CE对齐和文档边界。
+
+    无参数；通过指定目标概率e**(-NLL)，让三头NLL为1/1.5/2、总损失1.35，
+    调用backward检查每头梯度。返回dict：valid_pairs/head_NLL各长3，
+    weighted_loss为float，two_documents_pairs为[6,4,2]，另有scope。
+    只给本地叶张量求梯度，不训练真实网络、不打印或写盘。
+    """
     tokens = torch.arange(8).remainder(2)[None]
     documents = torch.zeros_like(tokens)
     heads = []
@@ -107,9 +138,18 @@ def mtp_case():
 
 
 def rewards_case():
+    """对三组各4条固定文本判分：混合、全对、全错，再按组标准化优势。
+
+    无参数；rewards/advantages返回[3,4]嵌套列表，std长度3，
+    iid_mixed_probability=.875，reward_for_mathematically_equal_04=0.0，
+    scope说明严格格式验证的局限。无模型更新/打印/写盘，概率公式另由16种
+    等概率二元结果穷举核验，避免只展示一个手设数值。
+    """
     # 固定加法问题的程序核验；不执行候选文本、不因含有某个数字子串就给奖励。
     answers = [["4", "4", "5", "14"], ["4"] * 4, ["5"] * 4]
     rewards = torch.tensor([[strict_answer_reward(answer, "4") for answer in row] for row in answers])
+    # rewards=[3题型,4候选]，仅沿每行4个候选减均值、除总体std+1e-6。
+    # std=[3]；常奖励组的分子全0，因此全对/全错都没有组内相对梯度信号。
     advantages, std = group_advantages(rewards)
     assert torch.equal(advantages[1:], torch.zeros(2, 4))
     assert advantages[0, 0] > 0 and advantages[0, 2] < 0
@@ -127,6 +167,12 @@ def rewards_case():
 
 
 def dapo_case():
+    """用[2,12]贡献张量比较有效长度4和12的计权，并计算两种目标对每项的梯度。
+
+    无参数；返回dict含response_mean=2、token_mean=2.5、两个长2的首token
+    梯度列表及scope。mask由[1,12]位置与[2,1]长度广播成[2,12]，无效8项
+    必须零梯度；autograd.grad只求导，不更新模型、不打印或写文件。
+    """
     mask = torch.arange(12)[None] < torch.tensor([4, 12])[:, None]
     terms = torch.stack([torch.ones(12), torch.full((12,), 3.)]).double().requires_grad_()
     response = aggregate_policy_terms(terms, mask, "response")
@@ -144,6 +190,7 @@ def dapo_case():
 
 
 def main():
+    """解析--case，设CPU线程数1并打印训练机制实验JSON；正常返回None，不写盘。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["mtp", "rewards", "dapo"], required=True)
     case = parser.parse_args().case

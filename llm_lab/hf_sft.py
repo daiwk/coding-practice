@@ -11,6 +11,13 @@ from .posttrain import completion_batch
 
 
 def read_records(path):
+    """读取JSONL文件path（字符串或Path），返回按文件顺序的记录dict列表。
+
+    空行跳过，每条应为JSON对象且有非空字符串prompt/response，其他字段保留。
+    空文件/对象字段非法抛ValueError；非对象记录可能在.get处抛AttributeError。
+    JSON语法或读取错误原样抛出；只读取不改文件。
+    这里只校验文本结构，不做token化、训练/验证去重或最大长度截断。
+    """
     records = [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
     if not records or any(not isinstance(r.get("prompt"), str) or
                           not isinstance(r.get("response"), str) or
@@ -20,6 +27,16 @@ def read_records(path):
 
 
 def main():
+    """运行单设备HF+PEFT LoRA训练CLI，打印汇总且保存adapter，正常返回None。
+
+    无函数参数，路径/步数/批量/设备等从CLI读取；需要transformers/peft等
+    可选依赖，缺少时SystemExit提示。--tiny构造随机两层Qwen2（256词表、
+    隐宽64、4查询头/2个KV头），按UTF-8字节建批且不下载模型；否则可能联网
+    加载指定tokenizer/基模。只训练q_proj/v_proj的LoRA，不更新完整基模。
+    重设全局RNG/线程，拒绝训练/验证prompt交集，比较前后回答token的NLL。
+    会创建--output目录、写adapter及summary.json；有tokenizer时也保存它，
+    非真实任务能力验收，也不保证短程训练的验证loss必然下降。
+    """
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--tiny", action="store_true")
@@ -68,12 +85,24 @@ def main():
     rng = random.Random(42)
 
     def batch(records):
+        """将非空prompt/response记录列表变为模型可直接接收的三个[B,T]张量。
+
+        B=len(records)，T为本批最长拼接长度（截断后<=max_length）；设备用外层
+        device。返回字典含input_ids、labels、attention_mask三个同形状张量：
+        前两者为int64，input_ids是词表ID，labels在prompt/padding处为-100；
+        attention_mask在tiny路径是bool、tokenizer路径是0/1整数。
+        HF模型内部做next-token移位，故这里labels仍与input_ids同位置，不再预移。
+        tiny用字节ID和末尾换行；真实tokenizer使用聊天模板或Answer前缀。
+        模板token前缀不一致/截断后无回答时抛ValueError，不修改原记录或打印。
+        """
         if tokenizer is None:
             tokens, labels = completion_batch([r["prompt"] for r in records],
                                              [r["response"] for r in records], device)
             tokens, labels = tokens[:, :a.max_length], labels[:, :a.max_length]
             if not (labels[:, 1:] != -100).any(dim=1).all():
                 raise ValueError("max-length 截断了全部有效回答标签")
+            # tiny按ID=0判断padding；若文本真含NUL字节0，它也会被当成不可见，
+            # 这是教学字节编码的边界。真实tokenizer分支另按有效长度建mask。
             return {"input_ids": tokens, "attention_mask": tokens != 0, "labels": labels}
         rows, targets = [], []
         for r in records:
@@ -95,11 +124,15 @@ def main():
             if len(full) <= len(prefix):
                 raise ValueError("max-length 截断了所有回答 token，请增大长度或缩短 prompt")
             rows.append(full)
+            # labels仍与输入逐位置同长，但屏蔽prefix；模型内部logits[:,t]
+            # 对齐labels[:,t+1]，因此验证/计数也必须从labels[:,1:]开始。
             targets.append([-100] * len(prefix) + full[len(prefix):])
         # attention_mask忽略padding输入，labels=-100忽略prompt/padding监督。
         length = max(map(len, rows))
         inputs = torch.full((len(rows), length), tokenizer.pad_token_id, device=device)
         labels, mask = torch.full_like(inputs, -100), torch.zeros_like(inputs)
+        # [B,T]右填充后逐行写有效前缀；不能仅用input_ids!=pad判断真实分支，
+        # 因为pad可复用eos ID，真实结束token本身仍应保留attention和监督。
         for i, row in enumerate(rows):
             inputs[i, :len(row)] = torch.tensor(row, device=device)
             labels[i, :len(row)] = torch.tensor(targets[i], device=device)
@@ -108,6 +141,12 @@ def main():
 
     @torch.no_grad()
     def evaluate():
+        """在外层validation完整题集上返回有效回答token加权的NLL float。
+
+        无参数；通过batch生成[B,T]输入，模型给零维mean loss，乘该批有效
+        labels[:,1:]计数还原总和，再除全验证集token数。关闭梯度，临时设eval，
+        完成后切回train（不是恢复任意原模式）；不更新参数、不打印或保存文件。
+        """
         model.eval()
         summed, count = 0.0, 0
         for start in range(0, len(validation), a.batch_size):
