@@ -81,7 +81,7 @@ python -m llm_lab.train --config configs/smoke.json --device cpu --precision fp3
 python -m llm_lab.serving --device cpu --checkpoint outputs/quickstart-serving/model.pt --prompt-length 8 --new-tokens 3 --repeats 1
 ```
 
-结果判据：生成后 JSON 中 greedy_tokens_equal=true；full/cache 浮点误差很小，CPU 计时不作为 GPU 性能证据。
+结果判据：生成后 JSON 中 greedy_tokens_equal=true；包含 cache/full_prefix 计时，CPU 计时不作为 GPU 性能证据。
 
 [对应讲义 / 前提](../chapters/b07_inference/README.md)
 
@@ -119,7 +119,7 @@ python -m llm_lab.memory --params-b 7 --cards 8
 python -m llm_lab.moe --device cpu --collapse --capacity-factor 0.5
 ```
 
-结果判据：JSON 显示容量、路由和 dropped_fraction；这是合成拥塞，不是专家并行吞吐。
+结果判据：JSON 中 capacity_per_expert=32、dropped_route_fraction=0.75；这是合成拥塞，不是专家并行吞吐。
 
 [对应讲义 / 前提](../chapters/b06_moe/README.md)
 
@@ -144,7 +144,7 @@ python -m llm_lab.posttrain --device cpu --method dpo --steps 2 --batch-size 4 -
 python -m llm_lab.retrieval --task evaluate
 ```
 
-结果判据：输出 recall_at_k / mrr 等 JSON 指标；data/documents.jsonl 和 retrieval_eval.jsonl 从仓库根读取。
+结果判据：输出 recall_at_k=1.0 / mrr_at_k=1.0 等 JSON 指标；data/documents.jsonl 和 retrieval_eval.jsonl 从仓库根读取。
 
 词法检索不下载模型，但公共 report 模块仍依赖 torch。
 
@@ -353,7 +353,10 @@ python scripts/test_site_build.py
 依赖：CPU torch 环境。
 
 ```bash
-bash -n scripts/setup.sh scripts/setup_hf.sh scripts/launch.sh scripts/smoke.sh
+bash -n scripts/setup.sh
+bash -n scripts/setup_hf.sh
+bash -n scripts/launch.sh
+bash -n scripts/smoke.sh
 python -m llm_lab.attention --device cpu
 ```
 

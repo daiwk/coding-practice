@@ -25,6 +25,7 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
       ok(await page.locator('#run-example').isVisible(), 'visible local run panel');
       ok((await page.locator('#run-example').innerText()).includes('python -m llm_lab.attention --device cpu'), 'real module CLI');
       ok(await page.locator('#source-code .kn').count() > 0, 'Python imports tokenized');
+      ok(await page.locator('#L4').evaluate(e=>e.getBoundingClientRect().height>=20), 'blank lines keep full line height for number alignment');
       const colors = await page.locator('#source-code').evaluate(code => [...new Set([...code.querySelectorAll('span[class]:not(.source-line)')].map(e=>getComputedStyle(e).color))]);
       ok(colors.length >= 4, 'multiple computed token colors, not merely markup');
       const original = fs.readFileSync(path.join(root, 'llm_lab/attention.py'), 'utf8');

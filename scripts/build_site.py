@@ -16,7 +16,7 @@ from site_syntax import LANGUAGES, highlight_blocks, source_code, stylesheet
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
-VIEW_EXT = {".md", ".py", ".sh", ".json", ".jsonl", ".toml", ".txt"}
+VIEW_EXT = {".md", ".py", ".sh", ".json", ".jsonl", ".toml", ".txt", ".js", ".cjs", ".css"}
 FORBIDDEN = re.compile(r"/(?:home|opt|mnt|root|Users|tmp)/|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{24,}")
 
 
@@ -38,7 +38,8 @@ def href_for_view(url):
 def rewrite(text):
     def attr(m):
         return m[1] + m[2] + html.escape(href_for_view(html.unescape(m[3])), quote=True) + m[2]
-    return re.sub(r"(\bhref\s*=\s*)([\"'])(.*?)(?:\2)", attr, text)
+    # Only navigation links, never <link rel=stylesheet> / runtime resources.
+    return re.sub(r"(<a\b[^>]*?\bhref\s*=\s*)([\"'])(.*?)(?:\2)", attr, text, flags=re.IGNORECASE)
 
 
 def source_path(rel):

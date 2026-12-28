@@ -104,7 +104,7 @@ def stylesheet():
 .doc-page pre {max-width:100%; overflow-x:auto; white-space:pre; background:#f0f0f0; color:#202020; border:1px solid #d7ddd5; border-radius:6px; padding:16px; line-height:1.65; tab-size:4}
 .doc-page pre code {background:transparent; color:inherit; padding:0; white-space:pre; font-family:var(--mono); font-size:13px}
 .source-code {counter-reset:line}
-.source-line {position:relative; padding-left:4.5em; display:inline-block; min-width:100%}
+.source-line {position:relative; padding-left:4.5em; display:inline-block; min-width:100%; min-height:1.65em; vertical-align:top}
 .source-line::before {content:attr(data-line); position:absolute; left:0; width:3.4em; text-align:right; color:#59665e; border-right:1px solid #ccd4ca; padding-right:.7em; user-select:none}
 .source-line:target {background:#fff0ba; scroll-margin-top:20px}
 .run-example {background:#e8f1eb; border:1px solid #c2d4c7; border-radius:8px; padding:20px; margin:20px 0}

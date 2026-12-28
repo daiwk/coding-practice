@@ -30,6 +30,10 @@ class BuildTests(unittest.TestCase):
 
     def test_no_code_sample_rewrite(self):
         self.assertEqual(rewrite('<pre>README.md</pre><a href="a.py">x</a>'),'<pre>README.md</pre><a href="a.py.html">x</a>')
+        self.assertEqual(rewrite('<link rel="stylesheet" href="a.css"><a href="a.css">CSS</a>'),
+                         '<link rel="stylesheet" href="a.css"><a href="a.css.html">CSS</a>')
+        self.assertEqual(rewrite('<script src="app.js"></script><a href="app.js">JS</a>'),
+                         '<script src="app.js"></script><a href="app.js.html">JS</a>')
 
     def test_explicit_reviewed_manifest(self):
         files=json.loads((ROOT/'site-manifest.json').read_text())['files']
