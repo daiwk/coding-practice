@@ -12,6 +12,11 @@ from interview.systems.training.lab import gpipe
 
 @dataclass(frozen=True)
 class Event:
+    """一次stage操作的不可变记录，不存张量：stage/microbatch均为从0起编号。
+
+    kind为'F'或'B'，start/end为[t,t+1)的假设tick，非实测毫秒；单个事件
+    不检查依赖，整体调度/测试负责保证同stage不重叠、上游先完成。
+    """
     stage: int
     microbatch: int
     kind: str
@@ -25,6 +30,8 @@ def one_f_one_b(stages, microbatches):
     第 s 段先做 P-s-1 个 F 预热，再交替 F/B，最后排空 B。
     每段一次只能执行队头操作；依赖必须在前一个 tick 结束，不能凭扫描
     stage 的顺序在同一 tick 穿越多层。所有微批共用同一权重版本。
+    stages=P、microbatches=M须为正整数；返回含2PM项的list[Event]，不打印、
+    不执行通信。P=4/M=8时结束22tick；每段队列最终清空，否则无进展时RuntimeError。
     """
     if stages < 1 or microbatches < 1:
         raise ValueError("阶段与微批须为正")
@@ -60,7 +67,12 @@ def one_f_one_b(stages, microbatches):
 
 
 def activation_peaks(events, stages):
-    """计数尚未完成 B 的 F 输出份数，不包含算子内部 workspace。"""
+    """读合法list[Event]与stage数P，返回长度P的整数激活份数峰值列表。
+
+    F完成加1，B完成减1；只计待反向的微批状态，不含算子内部workspace。
+    事件按结束时刻排序，4段8微批1F1B为[4,3,2,1]；提前B或最终有未释放F时报错。
+    这里检查计数而非每个微批的匹配，完整依赖由调度器和数值对拍保证。
+    """
     current, peaks = [0] * stages, [0] * stages
     for e in sorted(events, key=lambda e: (e.end, e.stage)):
         current[e.stage] += 1 if e.kind == "F" else -1
@@ -77,6 +89,9 @@ def verify_pipeline_gradients(events, stages, microbatches):
 
     stage 边界 detach 模拟跨进程激活运输；反向必须显式传输入梯度给上游。
     这里是单进程数值参考，不是跨机 pipeline runtime。
+    events为覆盖全部P=stages段、M=microbatches微批的合法F/B列表。
+    seed41生成M个CPU FP64微批[M,2,3]和P份[3,3]权重；每段输入/输出[2,3]。
+    返回所有段权重梯度最大绝对误差float，超过1e-12容差断言失败，不执行step。
     """
     g = torch.Generator().manual_seed(41)
     weights = [torch.randn(3, 3, generator=g, dtype=torch.float64, requires_grad=True) for _ in range(stages)]
@@ -86,6 +101,7 @@ def verify_pipeline_gradients(events, stages, microbatches):
     for w in refs:
         full = (full @ w).tanh()
     (full.square().sum() / (2 * microbatches)).backward()
+    # 目标为sum(y²)/(2M)，不是按batch/token元素mean；所以末段传出的dY恰为Y/M。
     cache, dx = {}, {}
     for e in sorted(events, key=lambda e: (e.start, e.stage)):
         key = e.stage, e.microbatch
@@ -96,6 +112,8 @@ def verify_pipeline_gradients(events, stages, microbatches):
         else:
             x, output = cache[key]
             grad = output.detach() / microbatches if e.stage == stages - 1 else dx[e.stage+1, e.microbatch]
+            # 当前grad和output同为[2,3]。backward把当前微批dW[3,3]累加到同一权重；
+            # 不在每个微批清梯度，才能与整批参考的sum/(2M)一致。
             output.backward(grad)
             dx[key] = x.grad
             # 下游反向已结束，当前 stage 的激活图不必继续保留。
@@ -111,6 +129,10 @@ def bucket_schedule(ready_ms, sizes_bytes, groups, latency_ms=2, bandwidth_bytes
 
     bandwidth 是按 payload 计的有效字节/ms，不是 HBM 带宽或双向 bus 带宽。
     真实 DDP 各 rank 必须一致的 collective 顺序，此处只建模一条公共顺序。
+    ready_ms/sizes_bytes为长度N的非负就绪毫秒/正payload字节列表；groups是
+    梯度下标的非空分组列表，须恰好覆盖0～N-1且不重复，顺序就是桶通信顺序。
+    latency_ms>=0，bandwidth_bytes_ms>0。返回(每桶[start,end]毫秒列表,
+    暴露尾部毫秒)，尾部从最后一项梯度就绪时刻算；非法分组/数值ValueError。
     """
     flat = [i for group in groups for i in group]
     if sorted(flat) != list(range(len(ready_ms))) or len(sizes_bytes) != len(ready_ms):
@@ -127,7 +149,11 @@ def bucket_schedule(ready_ms, sizes_bytes, groups, latency_ms=2, bandwidth_bytes
 
 
 def interval_union(intervals):
-    """时间区间并集，不能把不同 stream 的耗时直接求和。"""
+    """输入有限(start,end)区间列表，共用任意时间单位；返回并集总长度标量。
+
+    空列表为0，嵌套/重叠段只计一次、空隙不计；逆序或非有限值ValueError。
+    例如[0,100]和[40,120]并集120而非180，不能把不同stream耗时直接相加。
+    """
     total, right = 0, -math.inf
     for start, end in sorted(intervals):
         if not math.isfinite(start) or not math.isfinite(end) or end < start:
@@ -138,7 +164,12 @@ def interval_union(intervals):
 
 
 def collective_arrival(arrivals_ms, service_ms):
-    """某 rank 的 collective 区间=等待最后到达者+真正服务，二者单列。"""
+    """输入各rank非负到达毫秒列表(非空)和到齐后的非负通信服务毫秒。
+
+    返回step_end_ms标量、wait_ms与observed_collective_ms两份等rank数的列表；
+    后者=等最晚rank+实际服务，不是纯网络时延。[110,160]与20返回结束180、
+    等待[50,0]、观测[70,20]，用来定位慢rank传播；非法输入ValueError。
+    """
     if not arrivals_ms or min(arrivals_ms) < 0 or service_ms < 0:
         raise ValueError("到达时间与服务时间须非负")
     last = max(arrivals_ms)
@@ -152,6 +183,9 @@ def buffer_pipeline(blocks, load_us=4, compute_us=8, buffers=2):
 
     两个槽并非任意超前预取：下一次复用同一槽的 load 必须在 compute 后。
     此模型只对应 FA3 的流水直觉，不实现 TMA/WGMMA、softmax 交错或 FP8。
+    blocks/buffers为正整数块/槽数，load_us/compute_us为每块正微秒耗时。
+    返回(events,结束微秒)：每块一项字典，含block/slot编号和load/compute的
+    [start,end]区间。8块默认结束68us，单槽96us；不创建真实异步GPU任务。
     """
     if blocks < 1 or buffers < 1 or min(load_us, compute_us) <= 0:
         raise ValueError("块数、槽数和持续时间须正")
@@ -169,7 +203,12 @@ def buffer_pipeline(blocks, load_us=4, compute_us=8, buffers=2):
 
 
 def topology_groups(tp=4, pp=2, dp=1, physical=None, gpus_per_node=4):
-    """logical rank=((d*PP)+p)*TP+t，显式映射到物理设备后再判断跨节点。"""
+    """正整数TP/PP/DP定义world=P，logical rank=((d*PP)+p)*TP+t。
+
+    physical为长度P的物理设备编号排列，None用0～P-1；gpus_per_node为每节点
+    GPU数，物理号整除它得到节点号。返回(TP组列表,跨节点TP组个数)：每组tp项，
+    一共dp*pp组；不返回DP/PP组、不读真实NVLink拓扑。维度非正/非排列时报错。
+    """
     if min(tp, pp, dp, gpus_per_node) < 1:
         raise ValueError("并行维与每节点 GPU 数须正")
     world = tp * pp * dp
@@ -182,6 +221,12 @@ def topology_groups(tp=4, pp=2, dp=1, physical=None, gpus_per_node=4):
 
 
 def run(case):
+    """根据case运行固定输入断言，返回可打印的诊断字典，不启动多进程或GPU。
+
+    pipeline用4段8微批返回22tick、激活峰值与真实梯度误差；buckets返回小/大桶
+    时间区间和尾部ms；timeline/diagnose返回并集或两rank等待；async返回8块
+    双缓冲的us事件，topology返回TP组和跨节点计数。CPU线程被设为1；时间全是假设。
+    """
     torch.set_num_threads(1)
     if case == "pipeline":
         events = one_f_one_b(4, 8)
@@ -228,6 +273,7 @@ def run(case):
 
 
 def main():
+    """解析必填--case并打印run结果JSON，返回None；case不合法由argparse退出2。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["pipeline", "buckets", "timeline", "diagnose", "async", "topology"], required=True)
     print(json.dumps(run(parser.parse_args().case), ensure_ascii=False, indent=2))

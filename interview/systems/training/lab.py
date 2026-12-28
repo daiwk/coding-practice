@@ -6,12 +6,20 @@ import math
 
 
 def positive_int(name, value):
+    """验证标量 value 是正整数且不是 bool；失败用字段名 name 报错，成功返回 None。"""
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ValueError(f"{name} 必须为正整数")
 
 
 @dataclass(frozen=True)
 class Config:
+    """混合并行账本的不可变标量配置，不含实际设备或张量。
+
+    params 是全模型参数个数；dp/tp/pp 分别是数据/张量/流水并行维，乘积为
+    world。layers 层被 pp 均分，hidden 是隐藏宽度，sequence 是 token 长度。
+    micro_batch 为每DP副本每微批序列数，microbatches 为一次更新累积的微批数；
+    全局序列数=dp*micro_batch*microbatches。所有字段为正整数，validate 显式校验。
+    """
     params: int = 7_000_000_000
     dp: int = 4
     tp: int = 2
@@ -23,6 +31,7 @@ class Config:
     microbatches: int = 8
 
     def validate(self):
+        """检查本配置正整数、参数可被TP×PP及层数可被PP整除；成功 None，否则 ValueError。"""
         for name, value in asdict(self).items():
             positive_int(name, value)
         if self.params % (self.tp * self.pp) or self.layers % self.pp:
@@ -30,7 +39,13 @@ class Config:
 
 
 def ring_sent(payload_bytes, ranks, operation="all_reduce"):
-    """单 rank 发送字节数；不是 send+recv，不是所有 rank 的总和。"""
+    """返回理想 ring 的单 rank 发送字节 float，不是 send+recv 或全组总量。
+
+    payload_bytes 是有限非负字节数；ranks 为正整数；operation 只取
+    all_reduce/all_gather/reduce_scatter。AG 的输入口径是拼接后全量，
+    RS 是切分前全量；AR 含 RS/AG 两阶段。例如1024 B、4 rank 的 AR
+    每rank发送1536 B，AG/RS各768 B，单rank组为0。非法配置抛 ValueError。
+    """
     positive_int("ranks", ranks)
     if not math.isfinite(payload_bytes) or payload_bytes < 0:
         raise ValueError("payload_bytes 必须有限且非负")
@@ -42,7 +57,18 @@ def ring_sent(payload_bytes, ranks, operation="all_reduce"):
 
 
 def estimate(config, zero_stage=0, gather_unit_params=None, prefetch_units=1):
-    """理想均匀分片。ZeRO-3 forward 后 reshard，backward 再 gather。"""
+    """按 Config 计算训练状态与每次更新通信的字典，不执行真实通信或分配模型。
+
+    zero_stage=0/1/2/3；gather_unit_params 是单模块全量参数个数，None 表示
+    本TP/PP rank全部参数；prefetch_units 是正整数预取模块数。先按TP×PP切
+    参数，再按ZeRO阶段决定哪些状态能被DP均分；不是所有内存直接除world。
+    FULL_SHARD 模型假定前向后重分片，反向前重新AG，每微批RS梯度。
+    返回 persistent_state_bytes_per_rank、state_breakdown_bytes 为每rank账本；
+    dp/tp_sent_bytes_per_rank_per_step 为单rank单向发送B，
+    pp_sent_bytes_all_ranks_one_dp_replica_per_step 则汇总一个DP副本全部PP边界和
+    TP rank，不能直接混加。state_plus_full_gather_buffers_bytes不含激活峰值。
+    config/分片/模块大小非法时 ValueError；输出还含world、全局批量和理想气泡比例。
+    """
     config.validate()
     if isinstance(zero_stage, bool) or zero_stage not in (0, 1, 2, 3):
         raise ValueError("zero_stage 必须为 0/1/2/3")
@@ -70,6 +96,7 @@ def estimate(config, zero_stage=0, gather_unit_params=None, prefetch_units=1):
         gathers = 1 if zero_stage == 2 else 2 * c.microbatches
         dp_bytes += gathers * ring_sent(2 * local, c.dp, "all_gather")
     activation = 2 * c.micro_batch * c.sequence * c.hidden
+    # 一个PP边界的未分片激活按 [micro_batch,sequence,hidden] BF16计，首个2是B/元素。
     # 标准 dense Transformer、无 sequence parallel：每层前向2次/反向2次 AR。
     tp_bytes = (4 * (c.layers // c.pp) * c.microbatches
                 * ring_sent(activation, c.tp))
@@ -95,6 +122,11 @@ def estimate(config, zero_stage=0, gather_unit_params=None, prefetch_units=1):
 
 @dataclass(frozen=True)
 class Event:
+    """单 stage 的一个 F/B 操作：stage、microbatch 是从0起的编号，kind 为 F或B。
+
+    start/end 为假设时间 tick 的半开区间；每项耗1tick，不是GPU毫秒。
+    dataclass保存事件结果，不携带张量，也不在构造时验证依赖。
+    """
     stage: int
     microbatch: int
     kind: str
@@ -103,7 +135,12 @@ class Event:
 
 
 def gpipe(stages, microbatches):
-    """每次 F/B 各 1 tick；全体 F 完成后开始 B，B 逆序，零通信延时。"""
+    """为正整数 stages=P、microbatches=M 返回含2PM项的 list[Event]。
+
+    每次 F/B 各1tick、同stage不可重叠、零通信；全F结束后全局屏障，B按
+    微批逆序。ready[s] 是stage空闲时刻，forward/backward[(s,m)] 是依赖完成
+    时刻；一个操作必须等资源和上/下游都就绪。P=M=2时总6ticks；非法值报错。
+    """
     positive_int("stages", stages)
     positive_int("microbatches", microbatches)
     ready = [0] * stages
@@ -126,7 +163,12 @@ def gpipe(stages, microbatches):
 
 
 def naive_ticks(stages, microbatches):
-    """独立逐 tick reference：扫描 runnable 操作，不使用 gpipe 的时间递推。"""
+    """输入同 gpipe，返回相同语义的2PM项事件列表，供独立调度对拍。
+
+    queues[s] 保存该stage的F/B待办，done用(stage,kind,microbatch)三元组记完成项。
+    先选当前tick可执行集合，再统一记完成；否则扫描靠后的stage会提前消费
+    同tick刚产生的结果，错误压缩流水耗时。无可执行项却有待办时 RuntimeError。
+    """
     positive_int("stages", stages)
     positive_int("microbatches", microbatches)
     queues = [[("F", m) for m in range(microbatches)]
@@ -160,6 +202,11 @@ def naive_ticks(stages, microbatches):
 
 
 def timeline(events, stages):
+    """把非空 list[Event] 绘成长度stages的字符串列表，每列1tick，空位为点。
+
+    单元如 F00/B07；只显示各事件start列，适用于本模块每项恰好1tick的调度。
+    不校验重复占位；传空事件会在 max() 报错。返回文本行，不直接打印。
+    """
     end = max(e.end for e in events)
     rows = [[" . "] * end for _ in range(stages)]
     for e in events:
@@ -168,6 +215,11 @@ def timeline(events, stages):
 
 
 def main():
+    """无参数Python入口：读CLI的ZeRO/DP/TP/PP/微批，打印账本和时间线JSON，返回None。
+
+    默认7B、16rank，stage3常驻7e9 B、gather预算7.25e9 B、GPipe18ticks；
+    这些是解析模型不是GPU实测。非法整除或模块大小转成argparse退出2。
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zero", type=int, default=3)
     parser.add_argument("--dp", type=int, default=4)
