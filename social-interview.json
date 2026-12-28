@@ -1,0 +1,291 @@
+{
+  "commit": "b58da553d69289b293397d508300c2f636d96c68",
+  "entries": [
+    {
+      "id": "project",
+      "title": "项目深挖 · 增益到底来自哪里",
+      "source": "practice/interview.html#project",
+      "topics": [
+        "design-quality-regression",
+        "agent-product-value"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "只验证切片守门和价值分母；个人贡献、因果归因与项目叙述必须用真实证据，不能由脚本验收。"
+    },
+    {
+      "id": "incident",
+      "title": "技术负责人 · 故障复盘与跨团队决策",
+      "source": "practice/interview.html#incident",
+      "topics": [
+        "serving-release-rollout",
+        "agent-tracing"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "只验证灰度切片门控与重叠耗时；故障指挥、备用容量决策与跨团队协作仍需阅读及真实演练。"
+    },
+    {
+      "id": "experiment",
+      "title": "实验可信度 · 分流、样本量与停止规则",
+      "source": "practice/interview.html#experiment",
+      "topics": [
+        "online-cuped",
+        "design-quality-regression"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证配对协变量与切片；没有把 CUPED 冒充样本比例失配、样本量或序贯检验实现，后者仍需阅读和专项统计工具。"
+    },
+    {
+      "id": "base",
+      "title": "基模预训练 · 算力怎么分给数据和参数",
+      "source": "practice/interview.html#base",
+      "topics": [
+        "scaling-law",
+        "data-mixture",
+        "sequence-packing"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证 6ND 预算分配、曝光次数和文档隔离；例子输入不同于社招题的 64 卡/14 天，不能声称这些固定数字已自动验收。"
+    },
+    {
+      "id": "align",
+      "title": "后训练与 RL · 奖励涨了，正确率没涨",
+      "source": "practice/interview.html#align",
+      "topics": [
+        "dpo",
+        "grpo",
+        "reward-model-verifier"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证参考策略差中差、常奖励组零信号和验证器误选；不自动决定在线 RL 的业务价值。"
+    },
+    {
+      "id": "multimodal",
+      "title": "多模态算法 · 文档识别还是推理出错",
+      "source": "practice/interview.html#multimodal",
+      "topics": [
+        "multimodal-patches",
+        "retrieval-contrastive"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证 448²/patch14/合并后的 256 token 与假负例；没有 OCR、视觉理解、反事实票据或分辨率质量实验。"
+    },
+    {
+      "id": "ranking",
+      "title": "搜索推荐与广告 · CTR 升了，成交为何下降",
+      "source": "practice/interview.html#ranking",
+      "topics": [
+        "ranking-auc-gauc",
+        "retrieval-contrastive"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证跨请求分数漂移导致 AUC 改变但组内不变，以及负例梯度；不验证真实成交增量和冷启动。"
+    },
+    {
+      "id": "rag",
+      "title": "RAG 与搜索工程 · 召回、引用和权限",
+      "source": "practice/interview.html#rag",
+      "topics": [
+        "rag-evidence-attribution",
+        "agent-rag-evidence",
+        "agent-prompt-injection"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证证据去重、来源覆盖、版本与权限不随资料提升；检索器和蕴含标签为小型离线夹具。"
+    },
+    {
+      "id": "agent",
+      "title": "Agent 应用 · 跨系统写入与断点恢复",
+      "source": "practice/interview.html#agent",
+      "topics": [
+        "agent-retries",
+        "agent-checkpoint",
+        "agent-human-review"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证超时后同键重试、崩溃后恢复与批准快照；真实服务间事务、外部订单补偿和账户权限不在本例。"
+    },
+    {
+      "id": "training",
+      "title": "训练 Infra · 显存够了，扩卡却变慢",
+      "source": "practice/interview.html#training",
+      "topics": [
+        "fsdp-zero-sharding",
+        "ddp-gradient-buckets",
+        "training-checkpoint-restart"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "真实 CPU/Gloo 分片更新与完整训练状态恢复，另以合成时间检查桶尾部；未测 NCCL、GPU 扩展效率或生产故障。"
+    },
+    {
+      "id": "serving",
+      "title": "推理 Infra · 从 KV 字节到可承诺容量",
+      "source": "practice/interview.html#serving",
+      "topics": [
+        "serving-kv-cache",
+        "serving-paged-attention",
+        "serving-capacity"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证 KV 字节、COW 和故障预留的容量下界；并发、SLO 与吞吐输入为假设，不是 GPU 压测。"
+    },
+    {
+      "id": "kernel",
+      "title": "GPU 算子与编译 · 优化是否真的生效",
+      "source": "practice/interview.html#kernel",
+      "topics": [
+        "gpu-roofline",
+        "gpu-gemm-tiling",
+        "training-flashattention-io"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证 roofline 单位、分块矩阵乘、在线 softmax；访存/占用模型不是 CUDA 内核，更不是实测 GPU 提速。"
+    },
+    {
+      "id": "eval",
+      "title": "模型评测与数据 · 裁判更喜欢长答案吗",
+      "source": "practice/interview.html#eval",
+      "topics": [
+        "judge-evaluation",
+        "pass-at-k"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证交换顺序、成对裁判偏差和无放回 pass@k；人工质量、长度偏好和保留集仍需真实评测。"
+    },
+    {
+      "id": "product",
+      "title": "AI 产品经理 · 该不该上线自动客服",
+      "source": "practice/interview.html#product",
+      "topics": [
+        "agent-product-value",
+        "agent-human-review"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证合格任务、人工接管、批准过期和每成功成本；不能凭教学账本判定上线，也不替代用户研究。"
+    },
+    {
+      "id": "ml",
+      "title": "机器学习基础 · 为什么准确率 99% 仍不可用",
+      "source": "practice/interview.html#ml",
+      "topics": [
+        "foundation-evaluation",
+        "cross-entropy-perplexity"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证 precision/recall 分母、交叉熵和梯度；99% 类别失衡、校准和业务阈值仍需按题设另做统计。"
+    },
+    {
+      "id": "coldstart",
+      "title": "推荐系统设计 · 新商品零点击怎么排",
+      "source": "practice/interview.html#coldstart",
+      "topics": [
+        "retrieval-contrastive",
+        "semantic-id-rq"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证假负例、残差量化和合法前缀；没有新品在线曝光探索、时间切分评测或真实冷启动排序器。"
+    },
+    {
+      "id": "lora",
+      "title": "领域微调 · LoRA 该挂在哪些层",
+      "source": "practice/interview.html#lora",
+      "topics": [
+        "lora",
+        "sft-loss-mask"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "真实冻结基座、A/B 首步梯度和合并一致性，以及回答 mask；只实现一个小线性层，不证明该挂哪层，也未实测量化微调显存。"
+    },
+    {
+      "id": "rollout",
+      "title": "RL 系统 · 采样提速后策略为什么变差",
+      "source": "practice/interview.html#rollout",
+      "topics": [
+        "rlhf-ppo",
+        "gspo"
+      ],
+      "case": "",
+      "expect": "",
+      "scope": "验证采样支持、重要性比及序列裁剪；没有完整异步 RL trainer、策略版本网关或吞吐质量实验。"
+    },
+    {
+      "id": "auc",
+      "title": "手写 AUC · 并列分数怎么算",
+      "source": "practice/interview.html#auc",
+      "topics": [],
+      "case": "auc",
+      "expect": "AUC=.875；并列=.5；单类/空集=None",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    },
+    {
+      "id": "tokens",
+      "title": "手写交叉熵 · 忽略标签与数值稳定",
+      "source": "practice/interview.html#tokens",
+      "topics": [],
+      "case": "tokens",
+      "expect": "ln2；极端 logit 差=2000；全忽略=None",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    },
+    {
+      "id": "attention",
+      "title": "手写因果注意力 · 解码时别遮住历史",
+      "source": "practice/interview.html#attention",
+      "topics": [],
+      "case": "attention",
+      "expect": "整段 [[2],[3],[5]]；分块 [[3],[5]]；单步 [[5]]",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    },
+    {
+      "id": "batch",
+      "title": "手写动态批处理 · 保序与超限请求",
+      "source": "practice/interview.html#batch",
+      "topics": [],
+      "case": "batch",
+      "expect": "[2,3,5,1], B=3,C=9 → [[2,3],[5],[1]]；超限明确拒绝",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    },
+    {
+      "id": "sql",
+      "title": "手写 SQL · 七日转化与重复归因",
+      "source": "practice/interview.html#sql",
+      "topics": [],
+      "case": "sql",
+      "expect": "成熟用户 3 人，转化 1/3；第七天整不计；重复订单不变；跨组拒绝",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    },
+    {
+      "id": "sampling",
+      "title": "手写 Top-p · 边界 token 留不留",
+      "source": "practice/interview.html#sampling",
+      "topics": [],
+      "case": "sampling",
+      "expect": "[.5,.3,.2],p=.7 → [(0,.625),(1,.375)]（浮点容差）；并列按下标",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    },
+    {
+      "id": "dag",
+      "title": "手写 DAG · 并行任务何时能结束",
+      "source": "practice/interview.html#dag",
+      "topics": [],
+      "case": "dag",
+      "expect": "[2,5,3] 两前驱汇合=8；自环=None；空图=0",
+      "scope": "按命题原始输入与边界逐项断言；标准库参考，不是生产实现。"
+    }
+  ]
+}

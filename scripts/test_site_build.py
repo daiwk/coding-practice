@@ -11,6 +11,7 @@ import markdown
 from build_site import FORBIDDEN, ROOT, VIEW_EXT, href_for_view, rewrite, slug, source_path, run_panel
 from example_catalog import EXAMPLES, profile_for
 from site_syntax import highlight_blocks, source_code, stylesheet, tokens
+from check_site import Page
 
 
 class Text(HTMLParser):
@@ -22,6 +23,12 @@ class Text(HTMLParser):
 
 
 class BuildTests(unittest.TestCase):
+    def test_runtime_resources_are_distinct_from_source_links(self):
+        page = Page()
+        page.feed('<a href="https://example.org/lecture">原文</a><script src="local.js"></script><link rel="stylesheet" href="local.css"><img src="plot.png">')
+        self.assertEqual(page.resources, ['local.js', 'local.css', 'plot.png'])
+        self.assertIn('https://example.org/lecture', page.links)
+
     def test_relative_url_rewrite(self):
         self.assertEqual(href_for_view('../README.md#标题'),'../README.md.html#标题')
         self.assertEqual(href_for_view('lab.py'),'lab.py.html')
@@ -113,10 +120,32 @@ class BuildTests(unittest.TestCase):
         for rel in json.loads((ROOT/'site-manifest.json').read_text())['files']:
             if Path(rel).suffix in VIEW_EXT - {'.md'}:
                 self.assertIn(profile_for(rel), EXAMPLES)
-                self.assertIn('docs/RUNNING.md.html', run_panel(rel))
+                if rel == 'examples/interview_cases.py':
+                    self.assertIn('python -m examples.interview_cases --case sql', run_panel(rel))
+                    self.assertIn('interview/GUIDE.md.html', run_panel(rel))
+                else:
+                    self.assertIn('docs/RUNNING.md.html', run_panel(rel))
         panel = run_panel('llm_lab/attention.py')
         self.assertIn('python -m llm_lab.attention --device cpu', panel)
         self.assertIn('../chapters/b01_attention/README.md.html', panel)
+        row = dict(id='causal-attention', title='因果注意力与 QKV', file='llm_lab/attention.py',
+                   origin='https://example.org/causal-attention.html', start=5, end=12, focus='main',
+                   argv=['python', '-m', 'llm_lab.attention', '--device', 'cpu'], expect='passed', note='数值测试')
+        panel = run_panel(row['file'], [row])
+        self.assertIn('../topics/causal-attention/', panel)
+        self.assertIn('https://example.org/causal-attention.html', panel)
+        self.assertIn('href="#L5"', panel)
+        self.assertIn('python -m llm_lab.attention --device cpu', panel)
+
+    def test_example_dependency_panels_do_not_invent_cli_or_line_numbers(self):
+        init = run_panel('examples/__init__.py')
+        self.assertIn('不是独立实验', init)
+        row = dict(id='causal-attention', title='因果注意力', file='examples/foundations/attention.py',
+                   python_files=['examples/foundations/_runner.py'])
+        panel = run_panel('examples/foundations/_runner.py', [row])
+        self.assertIn('topics/causal-attention/', panel)
+        self.assertNotIn('#L', panel)
+        self.assertNotIn('scripts/build_site.py', panel)
 
     def test_syntax_palette_contrast(self):
         def luminance(color):

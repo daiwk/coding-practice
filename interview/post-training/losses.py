@@ -30,6 +30,8 @@ def completion_scores(logits, labels):
     if ((target[mask] < 0) | (target[mask] >= logits.shape[-1])).any():
         raise ValueError("有效标签越界")
     safe = target.masked_fill(~mask, 0)
+    # -100 不能拿来 gather；先替成合法下标，取 logp 后再按 bool mask 清零。
+    # 原始标签不原地修改，否则后续统计和对照可能看见已污染的输入。
     lp = logits[:, :-1].log_softmax(-1).gather(-1, safe[..., None]).squeeze(-1)
     return lp.masked_fill(~mask, 0).sum(-1), mask.sum(-1)
 
@@ -53,6 +55,7 @@ def dpo_loss(chosen, rejected, ref_chosen, ref_rejected, beta=0.1):
         if x.ndim != 1 or x.shape != chosen.shape or x.numel() == 0:
             raise ValueError("四组 logp 必须为同形状非空 [B]")
     margin = beta * ((chosen - rejected) - (ref_chosen.detach() - ref_rejected.detach()))
+    # softplus(-x) 等于 -log(sigmoid(x))，但极大负 margin 时不会先下溢到 log(0)。
     return F.softplus(-margin).mean(), margin.detach()
 
 
@@ -97,6 +100,7 @@ def grpo_loss(new, old, reference, advantages, mask, clip=0.2, beta=0.04,
     if not torch.isfinite(ratio).all() or not torch.isfinite(k3).all():
         raise ValueError("指数溢出：核对 rollout 版本/精度；不能用裁剪掩盖坏数据")
     a = advantages.detach()[..., None]
+    # min 取收益下界：负优势时也必须使用同一表达式，不能只按 ratio 越界与否裁梯度。
     surrogate = torch.minimum(ratio * a, ratio.clamp(1 - clip, 1 + clip) * a)
     per_token = (-surrogate + beta * k3).masked_fill(~mask, 0)
     loss = ((per_token.sum(-1) / counts).mean() if reduction == "sequence"

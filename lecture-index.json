@@ -1,0 +1,2773 @@
+{
+  "repository": "daiwk/collections",
+  "ref": "master",
+  "commit": "b58da553d69289b293397d508300c2f636d96c68",
+  "base": "https://daiwk.github.io/collections/learning/llm-interview/",
+  "entries": [
+    {
+      "id": "foundation-next-token",
+      "source": "foundations/first-steps/foundation-next-token.html",
+      "title": "大模型在做什么 · 逐 token 续写",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "先理解模型与数字",
+      "related": [
+        "causal-attention"
+      ],
+      "lectures": [],
+      "canonical": "foundations/first-steps/foundation-next-token.html"
+    },
+    {
+      "id": "foundation-vectors",
+      "source": "foundations/first-steps/foundation-vectors.html",
+      "title": "向量与矩阵 · 把文字放进数字表格",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "先理解模型与数字",
+      "related": [],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html"
+      ],
+      "canonical": "foundations/first-steps/foundation-vectors.html"
+    },
+    {
+      "id": "foundation-embedding",
+      "source": "foundations/first-steps/foundation-embedding.html",
+      "title": "Embedding · 相似内容怎样靠得更近",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "先理解模型与数字",
+      "related": [
+        "tokenizer-bpe"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html",
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "foundations/first-steps/foundation-embedding.html"
+    },
+    {
+      "id": "foundation-softmax",
+      "source": "foundations/first-steps/foundation-softmax.html",
+      "title": "概率与 Softmax · 给候选分配一块蛋糕",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "先理解模型与数字",
+      "related": [
+        "implement-masked-softmax"
+      ],
+      "lectures": [],
+      "canonical": "foundations/first-steps/foundation-softmax.html"
+    },
+    {
+      "id": "foundation-gradient",
+      "source": "foundations/learning-memory/foundation-gradient.html",
+      "title": "梯度下降 · 沿着误差减少的方向改参数",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "模型怎样学习与使用信息",
+      "related": [],
+      "lectures": [],
+      "canonical": "foundations/learning-memory/foundation-gradient.html"
+    },
+    {
+      "id": "foundation-backprop",
+      "source": "foundations/learning-memory/foundation-backprop.html",
+      "title": "反向传播 · 谁该为这次错误负责",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "模型怎样学习与使用信息",
+      "related": [],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html"
+      ],
+      "canonical": "foundations/learning-memory/foundation-backprop.html"
+    },
+    {
+      "id": "foundation-training-inference",
+      "source": "foundations/learning-memory/foundation-training-inference.html",
+      "title": "训练与推理 · 学习和使用怎样区分",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "模型怎样学习与使用信息",
+      "related": [],
+      "lectures": [],
+      "canonical": "foundations/learning-memory/foundation-training-inference.html"
+    },
+    {
+      "id": "foundation-context",
+      "source": "foundations/learning-memory/foundation-context.html",
+      "title": "上下文、参数与记忆 · 信息分别存在哪里",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "模型怎样学习与使用信息",
+      "related": [
+        "agent-context-budget"
+      ],
+      "lectures": [],
+      "canonical": "foundations/learning-memory/foundation-context.html"
+    },
+    {
+      "id": "foundation-hallucination",
+      "source": "foundations/learning-memory/foundation-hallucination.html",
+      "title": "幻觉与置信度 · 流畅答案为什么也会出错",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "模型怎样学习与使用信息",
+      "related": [],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html"
+      ],
+      "canonical": "foundations/learning-memory/foundation-hallucination.html"
+    },
+    {
+      "id": "foundation-prompt",
+      "source": "foundations/product-decisions/foundation-prompt.html",
+      "title": "提示词与结构 · 把任务交代清楚",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "把能力变成可验证的产品",
+      "related": [],
+      "lectures": [],
+      "canonical": "foundations/product-decisions/foundation-prompt.html"
+    },
+    {
+      "id": "foundation-evaluation",
+      "source": "foundations/product-decisions/foundation-evaluation.html",
+      "title": "准确率、召回率与切片 · 怎样判断真的有进步",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "把能力变成可验证的产品",
+      "related": [
+        "design-quality-regression",
+        "online-cuped",
+        "ranking-auc-gauc"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html",
+        "practice/design-debug/deep-dives/technical-decisions-collaboration.html"
+      ],
+      "canonical": "foundations/product-decisions/foundation-evaluation.html"
+    },
+    {
+      "id": "foundation-cost",
+      "source": "foundations/product-decisions/foundation-cost.html",
+      "title": "质量、延迟与费用 · 怎样算一次任务的成本",
+      "track": "foundations",
+      "track_title": "从零理解大模型",
+      "section": "把能力变成可验证的产品",
+      "related": [
+        "serving-capacity"
+      ],
+      "lectures": [],
+      "canonical": "foundations/product-decisions/foundation-cost.html"
+    },
+    {
+      "id": "tokenizer-bpe",
+      "source": "algorithm/01-transformer/tokenizer-bpe.html",
+      "title": "Tokenizer 与 BPE",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "cross-entropy-perplexity",
+        "sft-loss-mask",
+        "foundation-embedding"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html"
+      ],
+      "canonical": "algorithm/01-transformer/tokenizer-bpe.html"
+    },
+    {
+      "id": "cross-entropy-perplexity",
+      "source": "algorithm/01-transformer/cross-entropy-perplexity.html",
+      "title": "自回归交叉熵与困惑度",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "causal-attention",
+        "sft-loss-mask"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/transformer-attention.html",
+        "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html"
+      ],
+      "canonical": "algorithm/01-transformer/cross-entropy-perplexity.html"
+    },
+    {
+      "id": "causal-attention",
+      "source": "algorithm/01-transformer/causal-attention.html",
+      "title": "因果注意力与 QKV",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "gqa-mqa",
+        "rope-position",
+        "linear-attention",
+        "training-flashattention-io",
+        "implement-masked-softmax",
+        "foundation-next-token"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/transformer-attention.html"
+      ],
+      "canonical": "algorithm/01-transformer/causal-attention.html"
+    },
+    {
+      "id": "norm-residual",
+      "source": "algorithm/01-transformer/norm-residual.html",
+      "title": "LayerNorm、RMSNorm 与残差",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "swiglu-ffn"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/transformer-attention.html"
+      ],
+      "canonical": "algorithm/01-transformer/norm-residual.html"
+    },
+    {
+      "id": "rope-position",
+      "source": "algorithm/01-transformer/rope-position.html",
+      "title": "RoPE 与相对位置",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "causal-attention",
+        "multi-head-latent-attention"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/rope-long-context.html"
+      ],
+      "canonical": "algorithm/01-transformer/rope-position.html"
+    },
+    {
+      "id": "swiglu-ffn",
+      "source": "algorithm/01-transformer/swiglu-ffn.html",
+      "title": "SwiGLU 与 FFN 宽度",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "norm-residual",
+        "moe-routing"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/transformer-attention.html"
+      ],
+      "canonical": "algorithm/01-transformer/swiglu-ffn.html"
+    },
+    {
+      "id": "gqa-mqa",
+      "source": "algorithm/01-transformer/gqa-mqa.html",
+      "title": "MHA、GQA 与 MQA",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "causal-attention",
+        "multi-head-latent-attention",
+        "serving-kv-cache"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html"
+      ],
+      "canonical": "algorithm/01-transformer/gqa-mqa.html"
+    },
+    {
+      "id": "multi-head-latent-attention",
+      "source": "algorithm/02-architectures/multi-head-latent-attention.html",
+      "title": "MLA 与低秩 KV 压缩",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "模型架构与扩展规律",
+      "related": [
+        "gqa-mqa",
+        "rope-position"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html"
+      ],
+      "canonical": "algorithm/02-architectures/multi-head-latent-attention.html"
+    },
+    {
+      "id": "scaling-law",
+      "source": "algorithm/02-architectures/scaling-law.html",
+      "title": "Scaling Law 与计算预算",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "模型架构与扩展规律",
+      "related": [
+        "data-mixture",
+        "lr-token-schedule"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html"
+      ],
+      "canonical": "algorithm/02-architectures/scaling-law.html"
+    },
+    {
+      "id": "moe-routing",
+      "source": "algorithm/02-architectures/moe-routing.html",
+      "title": "MoE 路由与专家容量",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "模型架构与扩展规律",
+      "related": [
+        "swiglu-ffn",
+        "scaling-law",
+        "expert-parallel-routing"
+      ],
+      "lectures": [
+        "algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html",
+        "training/training-systems/deep-dives/rl-systems-and-experiments.html"
+      ],
+      "canonical": "algorithm/02-architectures/moe-routing.html"
+    },
+    {
+      "id": "linear-attention",
+      "source": "algorithm/02-architectures/linear-attention.html",
+      "title": "线性注意力与状态递推",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "模型架构与扩展规律",
+      "related": [
+        "legacy:linear-attention",
+        "legacy:linear-attention-overview",
+        "gated-delta-net"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/transformer-attention.html"
+      ],
+      "canonical": "algorithm/02-architectures/linear-attention.html"
+    },
+    {
+      "id": "gated-delta-net",
+      "source": "algorithm/02-architectures/gated-delta-net.html",
+      "title": "DeltaNet 与 Gated DeltaNet",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "模型架构与扩展规律",
+      "related": [
+        "legacy:gated-deltanet",
+        "linear-attention"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/transformer-attention.html"
+      ],
+      "canonical": "algorithm/02-architectures/gated-delta-net.html"
+    },
+    {
+      "id": "data-mixture",
+      "source": "algorithm/03-pretraining/data-mixture.html",
+      "title": "预训练数据配比与去重",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "scaling-law",
+        "sequence-packing"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html"
+      ],
+      "canonical": "algorithm/03-pretraining/data-mixture.html"
+    },
+    {
+      "id": "adamw",
+      "source": "algorithm/03-pretraining/adamw.html",
+      "title": "AdamW、动量与梯度裁剪",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "lr-token-schedule",
+        "muon-optimizer"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/optimization-stability.html"
+      ],
+      "canonical": "algorithm/03-pretraining/adamw.html"
+    },
+    {
+      "id": "muon-optimizer",
+      "source": "algorithm/03-pretraining/muon-optimizer.html",
+      "title": "Muon · 数据切换后，旧动量还影响几步？",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "adamw",
+        "data-mixture",
+        "lr-token-schedule",
+        "training-checkpoint-restart"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/optimization-stability.html",
+        "training/training-systems/deep-dives/rl-systems-and-experiments.html"
+      ],
+      "canonical": "algorithm/03-pretraining/muon-optimizer.html"
+    },
+    {
+      "id": "lr-token-schedule",
+      "source": "algorithm/03-pretraining/lr-token-schedule.html",
+      "title": "学习率调度与有效 Token 计数",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "adamw",
+        "sequence-packing",
+        "sft-loss-mask"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/optimization-stability.html"
+      ],
+      "canonical": "algorithm/03-pretraining/lr-token-schedule.html"
+    },
+    {
+      "id": "sequence-packing",
+      "source": "algorithm/03-pretraining/sequence-packing.html",
+      "title": "Sequence Packing 与文档边界",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "causal-attention",
+        "sft-loss-mask"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html",
+        "algorithm/04-posttraining/deep-dives/sft-lora.html"
+      ],
+      "canonical": "algorithm/03-pretraining/sequence-packing.html"
+    },
+    {
+      "id": "sft-loss-mask",
+      "source": "algorithm/04-posttraining/sft-loss-mask.html",
+      "title": "SFT、Chat Template 与 Loss Mask",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "cross-entropy-perplexity",
+        "sequence-packing",
+        "lora"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/sft-lora.html",
+        "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html"
+      ],
+      "canonical": "algorithm/04-posttraining/sft-loss-mask.html"
+    },
+    {
+      "id": "lora",
+      "source": "algorithm/04-posttraining/lora.html",
+      "title": "LoRA 与低秩参数高效微调",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "sft-loss-mask",
+        "distillation"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/sft-lora.html"
+      ],
+      "canonical": "algorithm/04-posttraining/lora.html"
+    },
+    {
+      "id": "dpo",
+      "source": "algorithm/04-posttraining/dpo.html",
+      "title": "DPO 与偏好对",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "sft-loss-mask",
+        "rlhf-ppo",
+        "judge-evaluation"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html",
+        "algorithm/04-posttraining/deep-dives/dpo-offline-preference.html",
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/04-posttraining/dpo.html"
+    },
+    {
+      "id": "reward-model-verifier",
+      "source": "algorithm/04-posttraining/reward-model-verifier.html",
+      "title": "奖励建模与验证器 · 为什么多选几次反而选错",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "rlhf-ppo",
+        "dpo",
+        "test-time-best-of-n",
+        "judge-evaluation",
+        "grpo"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html",
+        "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html"
+      ],
+      "canonical": "algorithm/04-posttraining/reward-model-verifier.html"
+    },
+    {
+      "id": "rlhf-ppo",
+      "source": "algorithm/04-posttraining/rlhf-ppo.html",
+      "title": "RLHF、奖励模型与 PPO",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "dpo",
+        "grpo",
+        "reward-model-verifier"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html",
+        "algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html",
+        "algorithm/04-posttraining/deep-dives/dpo-offline-preference.html",
+        "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html",
+        "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html"
+      ],
+      "canonical": "algorithm/04-posttraining/rlhf-ppo.html"
+    },
+    {
+      "id": "grpo",
+      "source": "algorithm/04-posttraining/grpo.html",
+      "title": "GRPO 与可验证奖励",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "rlhf-ppo",
+        "pass-at-k",
+        "gspo"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html",
+        "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html",
+        "training/training-systems/deep-dives/rl-training-evaluation.html",
+        "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html",
+        "training/training-systems/deep-dives/rl-systems-and-experiments.html",
+        "agents/agent-tools/deep-dives/self-improving-search-agents.html"
+      ],
+      "canonical": "algorithm/04-posttraining/grpo.html"
+    },
+    {
+      "id": "gspo",
+      "source": "algorithm/04-posttraining/gspo.html",
+      "title": "GSPO · 把重要性比和裁剪放到整条回答上",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "grpo",
+        "rlhf-ppo",
+        "model-dapo",
+        "model-qwen3",
+        "reward-model-verifier"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html"
+      ],
+      "canonical": "algorithm/04-posttraining/gspo.html"
+    },
+    {
+      "id": "distillation",
+      "source": "algorithm/04-posttraining/distillation.html",
+      "title": "知识蒸馏与温度",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "sft-loss-mask",
+        "cross-entropy-perplexity",
+        "on-policy-distillation"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/sft-lora.html"
+      ],
+      "canonical": "algorithm/04-posttraining/distillation.html"
+    },
+    {
+      "id": "on-policy-distillation",
+      "source": "algorithm/04-posttraining/on-policy-distillation.html",
+      "title": "在策略蒸馏 · 让教师看见学生走过的前缀",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "distillation",
+        "sft-loss-mask",
+        "decoding-sampling",
+        "cross-entropy-perplexity",
+        "grpo"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/sft-lora.html",
+        "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html"
+      ],
+      "canonical": "algorithm/04-posttraining/on-policy-distillation.html"
+    },
+    {
+      "id": "pass-at-k",
+      "source": "algorithm/05-evaluation/pass-at-k.html",
+      "title": "Pass@k、Best-of-N 与推理采样",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "grpo",
+        "judge-evaluation",
+        "test-time-best-of-n"
+      ],
+      "lectures": [
+        "training/training-systems/deep-dives/rl-training-evaluation.html",
+        "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html"
+      ],
+      "canonical": "algorithm/05-evaluation/pass-at-k.html"
+    },
+    {
+      "id": "judge-evaluation",
+      "source": "algorithm/05-evaluation/judge-evaluation.html",
+      "title": "LLM-as-a-Judge 与成对对照",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "pass-at-k",
+        "retrieval-rag",
+        "design-quality-regression"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html",
+        "algorithm/04-posttraining/deep-dives/dpo-offline-preference.html",
+        "training/training-systems/deep-dives/rl-training-evaluation.html",
+        "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html"
+      ],
+      "canonical": "algorithm/05-evaluation/judge-evaluation.html"
+    },
+    {
+      "id": "online-cuped",
+      "source": "algorithm/05-evaluation/online-cuped.html",
+      "title": "A/B 实验与 CUPED · 指标更精确，为什么显著性消失了？",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "foundation-evaluation",
+        "ranking-auc-gauc",
+        "design-quality-regression",
+        "agent-product-value"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html"
+      ],
+      "canonical": "algorithm/05-evaluation/online-cuped.html"
+    },
+    {
+      "id": "multimodal-patches",
+      "source": "algorithm/05-evaluation/multimodal-patches.html",
+      "title": "视觉 Token、投影与多模态预算",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "tokenizer-bpe",
+        "causal-attention"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/05-evaluation/multimodal-patches.html"
+    },
+    {
+      "id": "retrieval-rag",
+      "source": "algorithm/05-evaluation/retrieval-rag.html",
+      "title": "检索增强与 RRF 排名融合",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "judge-evaluation",
+        "implement-sharded-topk",
+        "agent-rag-evidence",
+        "retrieval-contrastive"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html",
+        "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html",
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/05-evaluation/retrieval-rag.html"
+    },
+    {
+      "id": "decoding-sampling",
+      "source": "algorithm/06-decoding/decoding-sampling.html",
+      "title": "Temperature、Top-k 与 Top-p",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "解码与推理时计算",
+      "related": [
+        "pass-at-k",
+        "test-time-best-of-n",
+        "serving-speculative-decoding",
+        "constrained-beam-search"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/06-decoding/decoding-sampling.html"
+    },
+    {
+      "id": "constrained-beam-search",
+      "source": "algorithm/06-decoding/constrained-beam-search.html",
+      "title": "Beam Search 与前缀树 · 屏蔽非法词后要重新归一化吗？",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "解码与推理时计算",
+      "related": [
+        "decoding-sampling",
+        "semantic-id-rq",
+        "serving-prefix-cache",
+        "agent-structured-output"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/06-decoding/constrained-beam-search.html"
+    },
+    {
+      "id": "test-time-best-of-n",
+      "source": "algorithm/06-decoding/test-time-best-of-n.html",
+      "title": "推理时计算与 Best-of-N 验证",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "解码与推理时计算",
+      "related": [
+        "decoding-sampling",
+        "pass-at-k",
+        "grpo",
+        "agent-budget-stop"
+      ],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html"
+      ],
+      "canonical": "algorithm/06-decoding/test-time-best-of-n.html"
+    },
+    {
+      "id": "retrieval-contrastive",
+      "source": "algorithm/07-search-recommendation/retrieval-contrastive.html",
+      "title": "双塔召回与 InfoNCE · 哪些商品被当成了负例",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "电商搜索与推荐",
+      "related": [
+        "foundation-embedding",
+        "cross-entropy-perplexity",
+        "retrieval-rag",
+        "semantic-id-rq",
+        "implement-sharded-topk"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html"
+      ],
+      "canonical": "algorithm/07-search-recommendation/retrieval-contrastive.html"
+    },
+    {
+      "id": "semantic-id-rq",
+      "source": "algorithm/07-search-recommendation/semantic-id-rq.html",
+      "title": "TIGER 与语义 ID · 从残差量化到合法前缀解码",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "电商搜索与推荐",
+      "related": [
+        "retrieval-contrastive",
+        "foundation-embedding",
+        "decoding-sampling",
+        "implement-sharded-topk",
+        "constrained-beam-search",
+        "redmall"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/07-search-recommendation/semantic-id-rq.html"
+    },
+    {
+      "id": "search-dual-history",
+      "source": "algorithm/07-search-recommendation/search-dual-history.html",
+      "title": "Wayfair · 用查询与候选共同筛选长行为序列",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "电商搜索与推荐",
+      "related": [
+        "retrieval-contrastive",
+        "causal-attention",
+        "gram-rr",
+        "serving-capacity",
+        "ranking-auc-gauc"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/07-search-recommendation/search-dual-history.html"
+    },
+    {
+      "id": "gram-rr",
+      "source": "algorithm/07-search-recommendation/gram-rr.html",
+      "title": "GRAM-RR · 让召回与排序共享多种搜索意图",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "电商搜索与推荐",
+      "related": [
+        "retrieval-contrastive",
+        "semantic-id-rq",
+        "distillation",
+        "serving-prefix-cache",
+        "search-dual-history",
+        "ranking-auc-gauc"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html",
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/07-search-recommendation/gram-rr.html"
+    },
+    {
+      "id": "redmall",
+      "source": "algorithm/07-search-recommendation/redmall.html",
+      "title": "RedMall · 生成式召回怎样用好曝光未点击",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "电商搜索与推荐",
+      "related": [
+        "semantic-id-rq",
+        "grpo",
+        "moe-routing",
+        "gram-rr",
+        "ranking-auc-gauc"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+      ],
+      "canonical": "algorithm/07-search-recommendation/redmall.html"
+    },
+    {
+      "id": "ranking-auc-gauc",
+      "source": "algorithm/07-search-recommendation/ranking-auc-gauc.html",
+      "title": "精排 AUC、UAUC 与请求内 GAUC",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "电商搜索与推荐",
+      "related": [
+        "foundation-evaluation",
+        "retrieval-contrastive",
+        "semantic-id-rq",
+        "design-quality-regression",
+        "online-cuped"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html"
+      ],
+      "canonical": "algorithm/07-search-recommendation/ranking-auc-gauc.html"
+    },
+    {
+      "id": "model-deepseek-v2",
+      "source": "models/deepseek-family/model-deepseek-v2.html",
+      "title": "DeepSeek-V2 · 同时压缩历史与稀疏计算",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "DeepSeek 系列的关键机制",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/deepseek-family/model-deepseek-v2.html"
+    },
+    {
+      "id": "model-deepseek-v3",
+      "source": "models/deepseek-family/model-deepseek-v3.html",
+      "title": "DeepSeek-V3 · 多 token 预测怎样增加学习信号",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "DeepSeek 系列的关键机制",
+      "related": [],
+      "lectures": [
+        "algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html"
+      ],
+      "canonical": "models/deepseek-family/model-deepseek-v3.html"
+    },
+    {
+      "id": "model-deepseek-r1",
+      "source": "models/deepseek-family/model-deepseek-r1.html",
+      "title": "DeepSeek-R1 · 可验证奖励与推理数据",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "DeepSeek 系列的关键机制",
+      "related": [],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html"
+      ],
+      "canonical": "models/deepseek-family/model-deepseek-r1.html"
+    },
+    {
+      "id": "model-deepseek-v32",
+      "source": "models/deepseek-family/model-deepseek-v32.html",
+      "title": "DeepSeek-V3.2 · 先索引，再稀疏读取",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "DeepSeek 系列的关键机制",
+      "related": [],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/rope-long-context.html"
+      ],
+      "canonical": "models/deepseek-family/model-deepseek-v32.html"
+    },
+    {
+      "id": "model-deepseek-v4",
+      "source": "models/deepseek-family/model-deepseek-v4.html",
+      "title": "DeepSeek-V4 · 混合压缩注意力的资源账",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "DeepSeek 系列的关键机制",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/deepseek-family/model-deepseek-v4.html"
+    },
+    {
+      "id": "model-deepseek-v41",
+      "source": "models/deepseek-family/model-deepseek-v41.html",
+      "title": "DeepSeek-V4.1-Flash · 按阶段与缓存类型算成本",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "DeepSeek 系列的关键机制",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/deepseek-family/model-deepseek-v41.html"
+    },
+    {
+      "id": "model-qwen3",
+      "source": "models/qwen-multimodal/model-qwen3.html",
+      "title": "Qwen3 · 把思考预算当作产品参数",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "Qwen 的混合结构与多模态",
+      "related": [],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html"
+      ],
+      "canonical": "models/qwen-multimodal/model-qwen3.html"
+    },
+    {
+      "id": "model-qwen3-next",
+      "source": "models/qwen-multimodal/model-qwen3-next.html",
+      "title": "Qwen3-Next · 固定状态与精确回看的混合",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "Qwen 的混合结构与多模态",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/qwen-multimodal/model-qwen3-next.html"
+    },
+    {
+      "id": "model-qwen3-vl",
+      "source": "models/qwen-multimodal/model-qwen3-vl.html",
+      "title": "Qwen3-VL · 视频的时间戳与多层视觉特征",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "Qwen 的混合结构与多模态",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/qwen-multimodal/model-qwen3-vl.html"
+    },
+    {
+      "id": "model-qwen35-omni",
+      "source": "models/qwen-multimodal/model-qwen35-omni.html",
+      "title": "Qwen3.5-Omni · 语音流的生成与播放节奏",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "Qwen 的混合结构与多模态",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/qwen-multimodal/model-qwen35-omni.html"
+    },
+    {
+      "id": "model-kimi-k25",
+      "source": "models/reasoning-agents/model-kimi-k25.html",
+      "title": "Kimi K2.5 · 多模态任务与并行子代理",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "推理训练与并行 Agent 案例",
+      "related": [],
+      "lectures": [],
+      "canonical": "models/reasoning-agents/model-kimi-k25.html"
+    },
+    {
+      "id": "model-dapo",
+      "source": "models/reasoning-agents/model-dapo.html",
+      "title": "DAPO · 长回答在强化学习里怎样计权",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "推理训练与并行 Agent 案例",
+      "related": [],
+      "lectures": [
+        "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html"
+      ],
+      "canonical": "models/reasoning-agents/model-dapo.html"
+    },
+    {
+      "id": "model-mamba2",
+      "source": "models/architecture-alternatives/model-mamba2.html",
+      "title": "Mamba-2 · 把历史变成可更新的状态",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "其他重要模型与架构",
+      "related": [
+        "linear-attention",
+        "gated-delta-net"
+      ],
+      "lectures": [],
+      "canonical": "models/architecture-alternatives/model-mamba2.html"
+    },
+    {
+      "id": "model-gemma3",
+      "source": "models/architecture-alternatives/model-gemma3.html",
+      "title": "Gemma 3 · 局部层与全局层轮流工作",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "其他重要模型与架构",
+      "related": [
+        "serving-sliding-window",
+        "serving-kv-cache"
+      ],
+      "lectures": [],
+      "canonical": "models/architecture-alternatives/model-gemma3.html"
+    },
+    {
+      "id": "model-llada",
+      "source": "models/architecture-alternatives/model-llada.html",
+      "title": "LLaDA · 从一排空格逐步还原文字",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "其他重要模型与架构",
+      "related": [
+        "decoding-sampling",
+        "serving-prefill-decode"
+      ],
+      "lectures": [],
+      "canonical": "models/architecture-alternatives/model-llada.html"
+    },
+    {
+      "id": "model-llama3",
+      "source": "models/architecture-alternatives/model-llama3.html",
+      "title": "Llama 3 · 长上下文怎样经过训练与验收",
+      "track": "models",
+      "track_title": "模型与前沿算法案例",
+      "section": "其他重要模型与架构",
+      "related": [
+        "rope-position",
+        "context-parallel-ring",
+        "foundation-context"
+      ],
+      "lectures": [],
+      "canonical": "models/architecture-alternatives/model-llama3.html"
+    },
+    {
+      "id": "gpu-roofline",
+      "source": "training/gpu-kernels/gpu-roofline.html",
+      "title": "Roofline 与算术强度",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "gpu-kernel-fusion",
+        "training-compute-mfu"
+      ],
+      "lectures": [],
+      "canonical": "training/gpu-kernels/gpu-roofline.html"
+    },
+    {
+      "id": "gpu-warp-occupancy",
+      "source": "training/gpu-kernels/gpu-warp-occupancy.html",
+      "title": "Warp、SM 与 Occupancy",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "gpu-gemm-tiling",
+        "gpu-profile-timeline"
+      ],
+      "lectures": [],
+      "canonical": "training/gpu-kernels/gpu-warp-occupancy.html"
+    },
+    {
+      "id": "gpu-memory-coalescing",
+      "source": "training/gpu-kernels/gpu-memory-coalescing.html",
+      "title": "Coalescing 与 Bank Conflict",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "gpu-warp-occupancy",
+        "gpu-gemm-tiling"
+      ],
+      "lectures": [],
+      "canonical": "training/gpu-kernels/gpu-memory-coalescing.html"
+    },
+    {
+      "id": "gpu-gemm-tiling",
+      "source": "training/gpu-kernels/gpu-gemm-tiling.html",
+      "title": "GEMM Tiling 与数据复用",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "gpu-roofline",
+        "gpu-warp-occupancy"
+      ],
+      "lectures": [],
+      "canonical": "training/gpu-kernels/gpu-gemm-tiling.html"
+    },
+    {
+      "id": "gpu-kernel-fusion",
+      "source": "training/gpu-kernels/gpu-kernel-fusion.html",
+      "title": "Kernel Fusion 与中间张量",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "gpu-roofline",
+        "gpu-profile-timeline"
+      ],
+      "lectures": [],
+      "canonical": "training/gpu-kernels/gpu-kernel-fusion.html"
+    },
+    {
+      "id": "training-flashattention-io",
+      "source": "training/gpu-kernels/training-flashattention-io.html",
+      "title": "FlashAttention 与 Online Softmax",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "gpu-roofline",
+        "context-parallel-ring",
+        "activation-recompute",
+        "causal-attention",
+        "serving-flash-decode"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/rope-long-context.html"
+      ],
+      "canonical": "training/gpu-kernels/training-flashattention-io.html"
+    },
+    {
+      "id": "gpu-profile-timeline",
+      "source": "training/gpu-kernels/gpu-profile-timeline.html",
+      "title": "GPU Profiling 与关键路径",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "GPU 与 Kernel",
+      "related": [
+        "ddp-gradient-buckets",
+        "training-input-pipeline",
+        "diagnose-gpu-step"
+      ],
+      "lectures": [],
+      "canonical": "training/gpu-kernels/gpu-profile-timeline.html"
+    },
+    {
+      "id": "ddp-gradient-buckets",
+      "source": "training/distributed-training/ddp-gradient-buckets.html",
+      "title": "DDP 与梯度 Bucket",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "training-collectives",
+        "gpu-profile-timeline",
+        "training-input-pipeline"
+      ],
+      "lectures": [
+        "training/distributed-training/deep-dives/distributed-training-memory.html"
+      ],
+      "canonical": "training/distributed-training/ddp-gradient-buckets.html"
+    },
+    {
+      "id": "training-collectives",
+      "source": "training/distributed-training/training-collectives.html",
+      "title": "NCCL Collective 与 Ring 估算",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "ddp-gradient-buckets",
+        "training-rank-topology",
+        "expert-parallel-routing"
+      ],
+      "lectures": [],
+      "canonical": "training/distributed-training/training-collectives.html"
+    },
+    {
+      "id": "tensor-parallel-linear",
+      "source": "training/distributed-training/tensor-parallel-linear.html",
+      "title": "Tensor Parallel：列切与行切",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "sequence-parallel-activations",
+        "training-rank-topology"
+      ],
+      "lectures": [
+        "training/distributed-training/deep-dives/distributed-training-memory.html"
+      ],
+      "canonical": "training/distributed-training/tensor-parallel-linear.html"
+    },
+    {
+      "id": "pipeline-parallel-schedule",
+      "source": "training/distributed-training/pipeline-parallel-schedule.html",
+      "title": "Pipeline Parallel 与 1F1B",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "training-rank-topology",
+        "activation-recompute"
+      ],
+      "lectures": [
+        "training/distributed-training/deep-dives/distributed-training-memory.html"
+      ],
+      "canonical": "training/distributed-training/pipeline-parallel-schedule.html"
+    },
+    {
+      "id": "fsdp-zero-sharding",
+      "source": "training/distributed-training/fsdp-zero-sharding.html",
+      "title": "ZeRO 与 FSDP：模型状态分片",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "training-memory-budget",
+        "training-rank-topology",
+        "training-checkpoint-restart"
+      ],
+      "lectures": [
+        "training/distributed-training/deep-dives/distributed-training-memory.html"
+      ],
+      "canonical": "training/distributed-training/fsdp-zero-sharding.html"
+    },
+    {
+      "id": "sequence-parallel-activations",
+      "source": "training/distributed-training/sequence-parallel-activations.html",
+      "title": "Sequence Parallel 与激活布局",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "tensor-parallel-linear",
+        "context-parallel-ring"
+      ],
+      "lectures": [],
+      "canonical": "training/distributed-training/sequence-parallel-activations.html"
+    },
+    {
+      "id": "context-parallel-ring",
+      "source": "training/distributed-training/context-parallel-ring.html",
+      "title": "Context Parallel 与 Ring Attention",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "sequence-parallel-activations",
+        "training-flashattention-io",
+        "training-rank-topology"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/rope-long-context.html"
+      ],
+      "canonical": "training/distributed-training/context-parallel-ring.html"
+    },
+    {
+      "id": "expert-parallel-routing",
+      "source": "training/distributed-training/expert-parallel-routing.html",
+      "title": "Expert Parallel 与 AllToAll",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "training-collectives",
+        "training-rank-topology",
+        "moe-routing"
+      ],
+      "lectures": [
+        "algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html"
+      ],
+      "canonical": "training/distributed-training/expert-parallel-routing.html"
+    },
+    {
+      "id": "training-rank-topology",
+      "source": "training/distributed-training/training-rank-topology.html",
+      "title": "并行网格、Rank 映射与互联",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "training-collectives",
+        "tensor-parallel-linear",
+        "pipeline-parallel-schedule"
+      ],
+      "lectures": [],
+      "canonical": "training/distributed-training/training-rank-topology.html"
+    },
+    {
+      "id": "training-memory-budget",
+      "source": "training/training-systems/training-memory-budget.html",
+      "title": "训练显存预算与 OOM",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "fsdp-zero-sharding",
+        "activation-recompute",
+        "context-parallel-ring"
+      ],
+      "lectures": [
+        "training/distributed-training/deep-dives/distributed-training-memory.html"
+      ],
+      "canonical": "training/training-systems/training-memory-budget.html"
+    },
+    {
+      "id": "activation-recompute",
+      "source": "training/training-systems/activation-recompute.html",
+      "title": "Activation Checkpointing 与重计算",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "training-memory-budget",
+        "training-compute-mfu",
+        "training-flashattention-io"
+      ],
+      "lectures": [],
+      "canonical": "training/training-systems/activation-recompute.html"
+    },
+    {
+      "id": "training-mixed-precision",
+      "source": "training/training-systems/training-mixed-precision.html",
+      "title": "混合精度、Loss Scale 与溢出",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "training-checkpoint-restart",
+        "training-memory-budget"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/optimization-stability.html",
+        "training/training-systems/deep-dives/rl-systems-and-experiments.html"
+      ],
+      "canonical": "training/training-systems/training-mixed-precision.html"
+    },
+    {
+      "id": "training-compute-mfu",
+      "source": "training/training-systems/training-compute-mfu.html",
+      "title": "训练 FLOPs、MFU 与工期",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "gpu-roofline",
+        "gpu-profile-timeline",
+        "training-rank-topology",
+        "design-training-budget"
+      ],
+      "lectures": [
+        "training/training-systems/deep-dives/rl-training-evaluation.html"
+      ],
+      "canonical": "training/training-systems/training-compute-mfu.html"
+    },
+    {
+      "id": "training-input-pipeline",
+      "source": "training/training-systems/training-input-pipeline.html",
+      "title": "数据管线、Padding 与 Packing",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "ddp-gradient-buckets",
+        "gpu-profile-timeline",
+        "training-checkpoint-restart"
+      ],
+      "lectures": [],
+      "canonical": "training/training-systems/training-input-pipeline.html"
+    },
+    {
+      "id": "training-checkpoint-restart",
+      "source": "training/training-systems/training-checkpoint-restart.html",
+      "title": "分布式 Checkpoint、恢复与保存频率",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "fsdp-zero-sharding",
+        "training-input-pipeline",
+        "training-mixed-precision"
+      ],
+      "lectures": [],
+      "canonical": "training/training-systems/training-checkpoint-restart.html"
+    },
+    {
+      "id": "training-flashattention3-pipeline",
+      "source": "training/recent-training-systems/training-flashattention3-pipeline.html",
+      "title": "FlashAttention-3 · 让搬运与计算接力",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "近期训练系统机制",
+      "related": [
+        "training-flashattention-io",
+        "gpu-gemm-tiling",
+        "training-flashattention4"
+      ],
+      "lectures": [],
+      "canonical": "training/recent-training-systems/training-flashattention3-pipeline.html"
+    },
+    {
+      "id": "training-deepep-communication",
+      "source": "training/recent-training-systems/training-deepep-communication.html",
+      "title": "DeepEP · 专家通信的两种节奏",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "近期训练系统机制",
+      "related": [
+        "expert-parallel-routing",
+        "training-collectives"
+      ],
+      "lectures": [
+        "algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html"
+      ],
+      "canonical": "training/recent-training-systems/training-deepep-communication.html"
+    },
+    {
+      "id": "training-flashattention4",
+      "source": "training/recent-training-systems/training-flashattention4.html",
+      "title": "FlashAttention-4 · 什么时候可以跳过重缩放",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "近期训练系统机制",
+      "related": [
+        "training-flashattention-io",
+        "training-flashattention3-pipeline",
+        "gpu-roofline",
+        "training-mixed-precision"
+      ],
+      "lectures": [
+        "algorithm/01-transformer/deep-dives/rope-long-context.html"
+      ],
+      "canonical": "training/recent-training-systems/training-flashattention4.html"
+    },
+    {
+      "id": "serving-prefill-decode",
+      "source": "serving/serving-execution/serving-prefill-decode.html",
+      "title": "Prefill、Decode 与推理 Roofline",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-kv-cache",
+        "serving-capacity"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html",
+        "serving/serving-scheduler/deep-dives/serving-cost.html"
+      ],
+      "canonical": "serving/serving-execution/serving-prefill-decode.html"
+    },
+    {
+      "id": "serving-kv-cache",
+      "source": "serving/serving-execution/serving-kv-cache.html",
+      "title": "KV Cache 容量与 MHA、GQA、MQA",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-paged-attention",
+        "serving-kv-quantization",
+        "serving-parallel-inference",
+        "gqa-mqa"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html",
+        "serving/serving-operations/deep-dives/inference-compilation-debugging.html"
+      ],
+      "canonical": "serving/serving-execution/serving-kv-cache.html"
+    },
+    {
+      "id": "serving-paged-attention",
+      "source": "serving/serving-execution/serving-paged-attention.html",
+      "title": "PagedAttention 与块式 KV 分配",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-prefix-cache",
+        "serving-flash-decode",
+        "serving-kv-preemption"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-execution/serving-paged-attention.html"
+    },
+    {
+      "id": "serving-prefix-cache",
+      "source": "serving/serving-execution/serving-prefix-cache.html",
+      "title": "Prefix Cache 命中、共享与隔离",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-cache-routing",
+        "serving-streaming-metrics",
+        "serving-core-app"
+      ],
+      "lectures": [
+        "serving/serving-operations/deep-dives/inference-compilation-debugging.html"
+      ],
+      "canonical": "serving/serving-execution/serving-prefix-cache.html"
+    },
+    {
+      "id": "serving-flash-decode",
+      "source": "serving/serving-execution/serving-flash-decode.html",
+      "title": "FlashAttention 到 Flash-Decoding",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-prefill-decode",
+        "serving-paged-attention",
+        "training-flashattention-io"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-execution/serving-flash-decode.html"
+    },
+    {
+      "id": "serving-sliding-window",
+      "source": "serving/serving-execution/serving-sliding-window.html",
+      "title": "滑动窗口与混合长上下文 KV",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-kv-cache",
+        "serving-kv-quantization"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-execution/serving-sliding-window.html"
+    },
+    {
+      "id": "serving-continuous-batching",
+      "source": "serving/serving-scheduler/serving-continuous-batching.html",
+      "title": "Continuous Batching 与迭代级调度",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "批处理、调度与执行优化",
+      "related": [
+        "serving-chunked-prefill",
+        "serving-admission-control",
+        "serving-capacity"
+      ],
+      "lectures": [
+        "serving/serving-scheduler/deep-dives/serving-cost.html"
+      ],
+      "canonical": "serving/serving-scheduler/serving-continuous-batching.html"
+    },
+    {
+      "id": "serving-chunked-prefill",
+      "source": "serving/serving-scheduler/serving-chunked-prefill.html",
+      "title": "Chunked Prefill 与 Decode 干扰",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "批处理、调度与执行优化",
+      "related": [
+        "serving-continuous-batching",
+        "serving-pd-disaggregation"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-scheduler/serving-chunked-prefill.html"
+    },
+    {
+      "id": "serving-kv-preemption",
+      "source": "serving/serving-scheduler/serving-kv-preemption.html",
+      "title": "KV 压力、抢占与恢复",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "批处理、调度与执行优化",
+      "related": [
+        "serving-paged-attention",
+        "serving-admission-control",
+        "serving-trace-diagnosis"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-scheduler/serving-kv-preemption.html"
+    },
+    {
+      "id": "serving-admission-control",
+      "source": "serving/serving-scheduler/serving-admission-control.html",
+      "title": "流量准入、Deadline 与公平性",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "批处理、调度与执行优化",
+      "related": [
+        "serving-streaming-metrics",
+        "serving-goodput",
+        "serving-kv-preemption"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-scheduler/serving-admission-control.html"
+    },
+    {
+      "id": "serving-cuda-graphs",
+      "source": "serving/serving-scheduler/serving-cuda-graphs.html",
+      "title": "CUDA Graph 捕获、Batch Bucket 与 Padding",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "批处理、调度与执行优化",
+      "related": [
+        "serving-continuous-batching",
+        "serving-trace-diagnosis"
+      ],
+      "lectures": [
+        "serving/serving-operations/deep-dives/inference-compilation-debugging.html"
+      ],
+      "canonical": "serving/serving-scheduler/serving-cuda-graphs.html"
+    },
+    {
+      "id": "serving-weight-quantization",
+      "source": "serving/serving-optimization/serving-weight-quantization.html",
+      "title": "权重量化、激活量化与 Kernel 支持",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "量化、推测解码与模型部署",
+      "related": [
+        "serving-kv-quantization",
+        "serving-prefill-decode"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html"
+      ],
+      "canonical": "serving/serving-optimization/serving-weight-quantization.html"
+    },
+    {
+      "id": "serving-kv-quantization",
+      "source": "serving/serving-optimization/serving-kv-quantization.html",
+      "title": "KV Cache 量化与长上下文",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "量化、推测解码与模型部署",
+      "related": [
+        "serving-kv-cache",
+        "serving-weight-quantization"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-optimization/serving-kv-quantization.html"
+    },
+    {
+      "id": "serving-speculative-decoding",
+      "source": "serving/serving-optimization/serving-speculative-decoding.html",
+      "title": "Speculative Decoding 与接受率",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "量化、推测解码与模型部署",
+      "related": [
+        "serving-prefill-decode",
+        "serving-streaming-metrics",
+        "decoding-sampling"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html"
+      ],
+      "canonical": "serving/serving-optimization/serving-speculative-decoding.html"
+    },
+    {
+      "id": "serving-parallel-inference",
+      "source": "serving/serving-optimization/serving-parallel-inference.html",
+      "title": "推理里的 TP、DP 和通信成本",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "量化、推测解码与模型部署",
+      "related": [
+        "serving-kv-cache",
+        "serving-capacity"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-optimization/serving-parallel-inference.html"
+    },
+    {
+      "id": "serving-pd-disaggregation",
+      "source": "serving/serving-architecture/serving-pd-disaggregation.html",
+      "title": "Prefill/Decode 分离与 KV 传输",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "服务架构、路由与容量",
+      "related": [
+        "serving-chunked-prefill",
+        "serving-capacity",
+        "serving-trace-diagnosis"
+      ],
+      "lectures": [
+        "serving/serving-scheduler/deep-dives/serving-cost.html"
+      ],
+      "canonical": "serving/serving-architecture/serving-pd-disaggregation.html"
+    },
+    {
+      "id": "serving-cache-routing",
+      "source": "serving/serving-architecture/serving-cache-routing.html",
+      "title": "KV-aware 路由与热点控制",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "服务架构、路由与容量",
+      "related": [
+        "serving-prefix-cache",
+        "serving-pd-disaggregation",
+        "serving-admission-control"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-architecture/serving-cache-routing.html"
+    },
+    {
+      "id": "serving-capacity",
+      "source": "serving/serving-architecture/serving-capacity.html",
+      "title": "容量规划 · RPS、token/s 与 KV 并发",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "服务架构、路由与容量",
+      "related": [
+        "serving-kv-cache",
+        "serving-goodput",
+        "serving-autoscaling",
+        "foundation-cost"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-architecture/serving-capacity.html"
+    },
+    {
+      "id": "serving-autoscaling",
+      "source": "serving/serving-architecture/serving-autoscaling.html",
+      "title": "推理自动扩容与冷启动预算",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "服务架构、路由与容量",
+      "related": [
+        "serving-capacity",
+        "serving-admission-control",
+        "serving-release-rollout"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-architecture/serving-autoscaling.html"
+    },
+    {
+      "id": "serving-streaming-metrics",
+      "source": "serving/serving-operations/serving-streaming-metrics.html",
+      "title": "流式指标与 SLO Goodput 压测",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "性能测量、可观测性与上线",
+      "related": [
+        "serving-goodput",
+        "serving-trace-diagnosis"
+      ],
+      "lectures": [
+        "serving/serving-scheduler/deep-dives/serving-cost.html"
+      ],
+      "canonical": "serving/serving-operations/serving-streaming-metrics.html"
+    },
+    {
+      "id": "serving-goodput",
+      "source": "serving/serving-operations/serving-goodput.html",
+      "title": "SLO Goodput 与开环压测",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "性能测量、可观测性与上线",
+      "related": [
+        "serving-streaming-metrics",
+        "serving-capacity",
+        "serving-trace-diagnosis"
+      ],
+      "lectures": [
+        "serving/serving-scheduler/deep-dives/serving-cost.html"
+      ],
+      "canonical": "serving/serving-operations/serving-streaming-metrics.html#second"
+    },
+    {
+      "id": "serving-trace-diagnosis",
+      "source": "serving/serving-operations/serving-trace-diagnosis.html",
+      "title": "推理 Trace 与尾延迟定位",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "性能测量、可观测性与上线",
+      "related": [
+        "serving-streaming-metrics",
+        "serving-kv-preemption",
+        "serving-pd-disaggregation"
+      ],
+      "lectures": [
+        "serving/serving-operations/deep-dives/inference-compilation-debugging.html"
+      ],
+      "canonical": "serving/serving-operations/serving-trace-diagnosis.html"
+    },
+    {
+      "id": "serving-release-rollout",
+      "source": "serving/serving-operations/serving-release-rollout.html",
+      "title": "推理模型灰度、质量守门与故障余量",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "性能测量、可观测性与上线",
+      "related": [
+        "serving-autoscaling",
+        "serving-prefix-cache",
+        "serving-trace-diagnosis"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-operations/serving-release-rollout.html"
+    },
+    {
+      "id": "serving-mooncake-pool",
+      "source": "serving/recent-serving-systems/serving-mooncake-pool.html",
+      "title": "Mooncake · 围绕 KV 组织服务",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "近期 KV 与服务系统",
+      "related": [
+        "serving-prefix-cache",
+        "serving-pd-disaggregation"
+      ],
+      "lectures": [],
+      "canonical": "serving/recent-serving-systems/serving-mooncake-pool.html"
+    },
+    {
+      "id": "serving-kv-tiered-offload",
+      "source": "serving/recent-serving-systems/serving-kv-tiered-offload.html",
+      "title": "KV 分层卸载 · 显存之外的历史",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "近期 KV 与服务系统",
+      "related": [
+        "serving-kv-preemption",
+        "serving-mooncake-pool"
+      ],
+      "lectures": [],
+      "canonical": "serving/recent-serving-systems/serving-kv-tiered-offload.html"
+    },
+    {
+      "id": "serving-core-app",
+      "source": "serving/recent-serving-systems/serving-core-app.html",
+      "title": "CoRE 与 APP · 多实例怎样接上同一段前缀",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "近期 KV 与服务系统",
+      "related": [
+        "serving-prefix-cache",
+        "serving-mooncake-pool",
+        "serving-cache-routing",
+        "serving-kv-tiered-offload",
+        "agent-context-budget"
+      ],
+      "lectures": [
+        "serving/serving-execution/deep-dives/inference-cache-deployment.html"
+      ],
+      "canonical": "serving/recent-serving-systems/serving-core-app.html"
+    },
+    {
+      "id": "agent-loop",
+      "source": "agents/agent-basics/agent-loop.html",
+      "title": "Agent 循环与 ReAct",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "从任务到行动",
+      "related": [
+        "agent-workflow"
+      ],
+      "lectures": [
+        "agents/agent-tools/deep-dives/agent-tools-reliability.html",
+        "agents/agent-tools/deep-dives/self-improving-search-agents.html"
+      ],
+      "canonical": "agents/agent-basics/agent-loop.html"
+    },
+    {
+      "id": "agent-react",
+      "source": "agents/agent-basics/agent-react.html",
+      "title": "ReAct · 查到新信息后改变行动",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "从任务到行动",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-basics/agent-loop.html#second"
+    },
+    {
+      "id": "agent-workflow",
+      "source": "agents/agent-basics/agent-workflow.html",
+      "title": "工作流与自主 Agent · 哪些分支值得交给模型",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "从任务到行动",
+      "related": [
+        "agent-loop"
+      ],
+      "lectures": [],
+      "canonical": "agents/agent-basics/agent-workflow.html"
+    },
+    {
+      "id": "agent-planning-dag",
+      "source": "agents/agent-basics/agent-planning-dag.html",
+      "title": "任务规划 · 找到能并行的工作",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "从任务到行动",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-basics/agent-planning-dag.html"
+    },
+    {
+      "id": "agent-tool-design",
+      "source": "agents/agent-tools/agent-tool-design.html",
+      "title": "工具设计与结构化输出",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "工具与执行可靠性",
+      "related": [],
+      "lectures": [
+        "agents/agent-tools/deep-dives/agent-tools-reliability.html",
+        "agents/agent-tools/deep-dives/self-improving-search-agents.html"
+      ],
+      "canonical": "agents/agent-tools/agent-tool-design.html"
+    },
+    {
+      "id": "agent-structured-output",
+      "source": "agents/agent-tools/agent-structured-output.html",
+      "title": "结构化输出 · 把文本变成可检查的数据",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "工具与执行可靠性",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-tools/agent-tool-design.html#second"
+    },
+    {
+      "id": "agent-retries",
+      "source": "agents/agent-tools/agent-retries.html",
+      "title": "工具重试与幂等执行",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "工具与执行可靠性",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-tools/agent-retries.html"
+    },
+    {
+      "id": "agent-idempotency",
+      "source": "agents/agent-tools/agent-idempotency.html",
+      "title": "幂等执行 · 重试一次却不重复下单",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "工具与执行可靠性",
+      "related": [],
+      "lectures": [
+        "agents/agent-tools/deep-dives/agent-tools-reliability.html"
+      ],
+      "canonical": "agents/agent-tools/agent-retries.html#second"
+    },
+    {
+      "id": "agent-context-budget",
+      "source": "agents/agent-context/agent-context-budget.html",
+      "title": "上下文工程 · 给模型留下一张有用的工作桌",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "上下文与知识",
+      "related": [
+        "foundation-context"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html",
+        "agents/agent-tools/deep-dives/agent-tools-reliability.html",
+        "agents/agent-tools/deep-dives/self-improving-search-agents.html"
+      ],
+      "canonical": "agents/agent-context/agent-context-budget.html"
+    },
+    {
+      "id": "agent-memory",
+      "source": "agents/agent-context/agent-memory.html",
+      "title": "Agent 记忆 · 什么时候该记住，什么时候该重新查",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "上下文与知识",
+      "related": [
+        "agent-leto-utility"
+      ],
+      "lectures": [],
+      "canonical": "agents/agent-context/agent-memory.html"
+    },
+    {
+      "id": "agent-leto-utility",
+      "source": "agents/agent-context/agent-leto-utility.html",
+      "title": "Leto · 找到了记忆，任务就能做得更好吗？",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "上下文与知识",
+      "related": [
+        "agent-memory",
+        "agent-context-budget",
+        "agent-evaluation",
+        "agent-rag-evidence"
+      ],
+      "lectures": [
+        "agents/agent-tools/deep-dives/agent-tools-reliability.html"
+      ],
+      "canonical": "agents/agent-context/agent-leto-utility.html"
+    },
+    {
+      "id": "agent-rag-evidence",
+      "source": "agents/agent-context/agent-rag-evidence.html",
+      "title": "Agent 检索 · 找到资料还要找到证据",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "上下文与知识",
+      "related": [
+        "retrieval-rag"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html",
+        "agents/agent-tools/deep-dives/self-improving-search-agents.html"
+      ],
+      "canonical": "agents/agent-context/agent-rag-evidence.html"
+    },
+    {
+      "id": "agent-skills",
+      "source": "agents/agent-context/agent-skills.html",
+      "title": "Agent Skills · 先看目录，再读操作手册",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "上下文与知识",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-context/agent-skills.html"
+    },
+    {
+      "id": "agent-multiagent",
+      "source": "agents/agent-collaboration/agent-multiagent.html",
+      "title": "多 Agent 协作 · 多一个人也多一份沟通",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "协作与互联",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-collaboration/agent-multiagent.html"
+    },
+    {
+      "id": "agent-handoff",
+      "source": "agents/agent-collaboration/agent-handoff.html",
+      "title": "任务交接 · 把下一位需要的事实传过去",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "协作与互联",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-collaboration/agent-handoff.html"
+    },
+    {
+      "id": "agent-mcp",
+      "source": "agents/agent-collaboration/agent-mcp.html",
+      "title": "MCP · 给工具和数据接入统一接口",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "协作与互联",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-collaboration/agent-mcp.html"
+    },
+    {
+      "id": "agent-a2a",
+      "source": "agents/agent-collaboration/agent-a2a.html",
+      "title": "A2A · 委托另一个 Agent 并跟踪任务",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "协作与互联",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-collaboration/agent-a2a.html"
+    },
+    {
+      "id": "agent-model-routing",
+      "source": "agents/agent-control/agent-model-routing.html",
+      "title": "模型路由 · 简单任务先走便宜路径",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "预算、恢复与边界",
+      "related": [],
+      "lectures": [
+        "practice/design-debug/deep-dives/technical-decisions-collaboration.html"
+      ],
+      "canonical": "agents/agent-control/agent-model-routing.html"
+    },
+    {
+      "id": "agent-budget-stop",
+      "source": "agents/agent-control/agent-budget-stop.html",
+      "title": "预算与停止 · 下一轮还值得做吗",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "预算、恢复与边界",
+      "related": [
+        "test-time-best-of-n"
+      ],
+      "lectures": [
+        "agents/agent-tools/deep-dives/agent-tools-reliability.html"
+      ],
+      "canonical": "agents/agent-control/agent-budget-stop.html"
+    },
+    {
+      "id": "agent-checkpoint",
+      "source": "agents/agent-control/agent-checkpoint.html",
+      "title": "长任务恢复 · 记下可重做和不可重做的边界",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "预算、恢复与边界",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-control/agent-checkpoint.html"
+    },
+    {
+      "id": "agent-sandbox",
+      "source": "agents/agent-control/agent-sandbox.html",
+      "title": "沙箱与最小权限 · 给行动划出可执行范围",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "预算、恢复与边界",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-control/agent-sandbox.html"
+    },
+    {
+      "id": "agent-prompt-injection",
+      "source": "agents/agent-applications/agent-prompt-injection.html",
+      "title": "提示注入 · 资料里的命令为何不能直接执行",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "真实任务与人工参与",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-applications/agent-prompt-injection.html"
+    },
+    {
+      "id": "agent-human-review",
+      "source": "agents/agent-applications/agent-human-review.html",
+      "title": "人工参与 · 在有意义的时刻交给人判断",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "真实任务与人工参与",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-applications/agent-human-review.html"
+    },
+    {
+      "id": "agent-browser",
+      "source": "agents/agent-applications/agent-browser.html",
+      "title": "浏览器 Agent · 点击之后再看发生了什么",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "真实任务与人工参与",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-applications/agent-browser.html"
+    },
+    {
+      "id": "agent-coding",
+      "source": "agents/agent-applications/agent-coding.html",
+      "title": "编码 Agent · 从改文件到证明问题解决",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "真实任务与人工参与",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-applications/agent-coding.html"
+    },
+    {
+      "id": "agent-evaluation",
+      "source": "agents/agent-quality/agent-evaluation.html",
+      "title": "Agent 评测 · 偶尔成功与稳定成功",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "评测与产品价值",
+      "related": [],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html"
+      ],
+      "canonical": "agents/agent-quality/agent-evaluation.html"
+    },
+    {
+      "id": "agent-tracing",
+      "source": "agents/agent-quality/agent-tracing.html",
+      "title": "调用轨迹 · 时间到底花在哪里",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "评测与产品价值",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-quality/agent-tracing.html"
+    },
+    {
+      "id": "agent-reflection",
+      "source": "agents/agent-quality/agent-reflection.html",
+      "title": "反思与验证 · 从失败反馈里改下一次",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "评测与产品价值",
+      "related": [],
+      "lectures": [],
+      "canonical": "agents/agent-quality/agent-reflection.html"
+    },
+    {
+      "id": "agent-product-value",
+      "source": "agents/agent-quality/agent-product-value.html",
+      "title": "Agent 产品价值 · 每个成功任务省了多少工作",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "评测与产品价值",
+      "related": [],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/generative-recommendation.html",
+        "practice/design-debug/deep-dives/technical-decisions-collaboration.html"
+      ],
+      "canonical": "agents/agent-quality/agent-product-value.html"
+    },
+    {
+      "id": "implement-masked-softmax",
+      "source": "practice/coding/implement-masked-softmax.html",
+      "title": "手写稳定 Masked Softmax",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "手写代码",
+      "related": [
+        "causal-attention",
+        "foundation-softmax"
+      ],
+      "lectures": [],
+      "canonical": "practice/coding/implement-masked-softmax.html"
+    },
+    {
+      "id": "implement-lru",
+      "source": "practice/coding/implement-lru.html",
+      "title": "手写 LRU 缓存",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "手写代码",
+      "related": [
+        "serving-prefix-cache"
+      ],
+      "lectures": [],
+      "canonical": "practice/coding/implement-lru.html"
+    },
+    {
+      "id": "implement-sharded-topk",
+      "source": "practice/coding/implement-sharded-topk.html",
+      "title": "手写分片 Top-K 合并",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "手写代码",
+      "related": [
+        "retrieval-rag"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html"
+      ],
+      "canonical": "practice/coding/implement-sharded-topk.html"
+    },
+    {
+      "id": "design-streaming-admission",
+      "source": "practice/design-debug/design-streaming-admission.html",
+      "title": "系统设计题 · 多租户流式推理",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "系统设计与故障诊断",
+      "related": [
+        "serving-capacity",
+        "serving-goodput"
+      ],
+      "lectures": [],
+      "canonical": "practice/design-debug/design-streaming-admission.html"
+    },
+    {
+      "id": "design-training-budget",
+      "source": "practice/design-debug/design-training-budget.html",
+      "title": "系统设计题 · 训练预算与交付",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "系统设计与故障诊断",
+      "related": [
+        "training-compute-mfu"
+      ],
+      "lectures": [
+        "practice/design-debug/deep-dives/technical-decisions-collaboration.html"
+      ],
+      "canonical": "practice/design-debug/design-training-budget.html"
+    },
+    {
+      "id": "design-quality-regression",
+      "source": "practice/design-debug/design-quality-regression.html",
+      "title": "诊断题 · 模型升级的切片回归",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "系统设计与故障诊断",
+      "related": [
+        "judge-evaluation",
+        "foundation-evaluation",
+        "online-cuped",
+        "ranking-auc-gauc"
+      ],
+      "lectures": [
+        "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html",
+        "practice/design-debug/deep-dives/technical-decisions-collaboration.html"
+      ],
+      "canonical": "practice/design-debug/design-quality-regression.html"
+    },
+    {
+      "id": "diagnose-gpu-step",
+      "source": "practice/design-debug/diagnose-gpu-step.html",
+      "title": "诊断题 · GPU 慢了还是等得更久",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "系统设计与故障诊断",
+      "related": [
+        "gpu-profile-timeline"
+      ],
+      "lectures": [
+        "algorithm/03-pretraining/deep-dives/optimization-stability.html",
+        "training/training-systems/deep-dives/rl-training-evaluation.html",
+        "training/training-systems/deep-dives/rl-systems-and-experiments.html",
+        "serving/serving-operations/deep-dives/inference-compilation-debugging.html"
+      ],
+      "canonical": "practice/design-debug/diagnose-gpu-step.html"
+    },
+    {
+      "id": "transformer-attention",
+      "source": "algorithm/01-transformer/deep-dives/transformer-attention.html",
+      "title": "Transformer 与手写注意力",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "causal-attention",
+        "norm-residual",
+        "swiglu-ffn",
+        "cross-entropy-perplexity",
+        "linear-attention",
+        "gated-delta-net"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/01-transformer/deep-dives/transformer-attention.html"
+    },
+    {
+      "id": "rope-long-context",
+      "source": "algorithm/01-transformer/deep-dives/rope-long-context.html",
+      "title": "RoPE 与长上下文",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "Transformer 基础",
+      "related": [
+        "rope-position",
+        "training-flashattention-io",
+        "context-parallel-ring",
+        "model-deepseek-v32",
+        "training-flashattention4"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/01-transformer/deep-dives/rope-long-context.html"
+    },
+    {
+      "id": "pretraining-data-scaling",
+      "source": "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html",
+      "title": "预训练数据与 Scaling Laws",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "data-mixture",
+        "tokenizer-bpe",
+        "cross-entropy-perplexity",
+        "scaling-law",
+        "sequence-packing"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/03-pretraining/deep-dives/pretraining-data-scaling.html"
+    },
+    {
+      "id": "optimization-stability",
+      "source": "algorithm/03-pretraining/deep-dives/optimization-stability.html",
+      "title": "训练优化与稳定性",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "预训练数据与优化",
+      "related": [
+        "adamw",
+        "lr-token-schedule",
+        "training-mixed-precision",
+        "diagnose-gpu-step",
+        "muon-optimizer"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/03-pretraining/deep-dives/optimization-stability.html"
+    },
+    {
+      "id": "distributed-training-memory",
+      "source": "training/distributed-training/deep-dives/distributed-training-memory.html",
+      "title": "分布式训练与显存预算",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "分布式训练",
+      "related": [
+        "ddp-gradient-buckets",
+        "tensor-parallel-linear",
+        "pipeline-parallel-schedule",
+        "fsdp-zero-sharding",
+        "training-memory-budget"
+      ],
+      "lectures": [],
+      "canonical": "training/distributed-training/deep-dives/distributed-training-memory.html"
+    },
+    {
+      "id": "moe-routing-expert-parallel",
+      "source": "algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html",
+      "title": "MoE 路由与专家并行",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "模型架构与扩展规律",
+      "related": [
+        "moe-routing",
+        "expert-parallel-routing",
+        "training-deepep-communication",
+        "model-deepseek-v3"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html"
+    },
+    {
+      "id": "inference-cache-deployment",
+      "source": "serving/serving-execution/deep-dives/inference-cache-deployment.html",
+      "title": "推理、缓存与部署",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "推理执行与 KV Cache",
+      "related": [
+        "serving-kv-cache",
+        "serving-prefill-decode",
+        "gqa-mqa",
+        "multi-head-latent-attention",
+        "serving-weight-quantization",
+        "serving-speculative-decoding",
+        "serving-core-app"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-execution/deep-dives/inference-cache-deployment.html"
+    },
+    {
+      "id": "sft-lora",
+      "source": "algorithm/04-posttraining/deep-dives/sft-lora.html",
+      "title": "指令微调与 LoRA",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "sft-loss-mask",
+        "lora",
+        "distillation",
+        "sequence-packing",
+        "on-policy-distillation"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/04-posttraining/deep-dives/sft-lora.html"
+    },
+    {
+      "id": "reward-modeling-verifiers",
+      "source": "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html",
+      "title": "奖励建模与验证器",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "rlhf-ppo",
+        "dpo",
+        "test-time-best-of-n",
+        "judge-evaluation",
+        "reward-model-verifier"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html"
+    },
+    {
+      "id": "policy-gradient-ppo",
+      "source": "algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html",
+      "title": "策略梯度与 PPO",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "rlhf-ppo",
+        "foundation-backprop",
+        "grpo"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html"
+    },
+    {
+      "id": "dpo-offline-preference",
+      "source": "algorithm/04-posttraining/deep-dives/dpo-offline-preference.html",
+      "title": "DPO 与离线偏好",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "dpo",
+        "rlhf-ppo",
+        "judge-evaluation"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/04-posttraining/deep-dives/dpo-offline-preference.html"
+    },
+    {
+      "id": "grpo-reasoning-rl",
+      "source": "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html",
+      "title": "GRPO 与推理强化学习",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "grpo",
+        "rlhf-ppo",
+        "model-deepseek-r1",
+        "model-dapo",
+        "model-qwen3",
+        "gspo"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html"
+    },
+    {
+      "id": "rl-training-evaluation",
+      "source": "training/training-systems/deep-dives/rl-training-evaluation.html",
+      "title": "训练系统与评测诊断",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "training-compute-mfu",
+        "grpo",
+        "pass-at-k",
+        "judge-evaluation",
+        "diagnose-gpu-step"
+      ],
+      "lectures": [],
+      "canonical": "training/training-systems/deep-dives/rl-training-evaluation.html"
+    },
+    {
+      "id": "post-training-rl-from-ground-up",
+      "source": "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html",
+      "title": "后训练与强化学习：从 next-token 到 RLVR",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "后训练与对齐",
+      "related": [
+        "sft-loss-mask",
+        "reward-model-verifier",
+        "rlhf-ppo",
+        "grpo",
+        "on-policy-distillation",
+        "pass-at-k"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html"
+    },
+    {
+      "id": "rl-systems-and-experiments",
+      "source": "training/training-systems/deep-dives/rl-systems-and-experiments.html",
+      "title": "强化学习训练诊断：更新稀疏、遗忘与异步系统",
+      "track": "training",
+      "track_title": "训练 Infra",
+      "section": "训练效率与可靠性",
+      "related": [
+        "training-mixed-precision",
+        "muon-optimizer",
+        "moe-routing",
+        "grpo",
+        "diagnose-gpu-step"
+      ],
+      "lectures": [],
+      "canonical": "training/training-systems/deep-dives/rl-systems-and-experiments.html"
+    },
+    {
+      "id": "vector-retrieval-reranking",
+      "source": "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html",
+      "title": "向量检索与重排",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "retrieval-rag",
+        "foundation-vectors",
+        "foundation-embedding",
+        "implement-sharded-topk",
+        "retrieval-contrastive",
+        "gram-rr"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html"
+    },
+    {
+      "id": "rag-evidence-attribution",
+      "source": "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html",
+      "title": "RAG 与证据归因",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "retrieval-rag",
+        "agent-rag-evidence",
+        "agent-context-budget",
+        "foundation-hallucination"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html"
+    },
+    {
+      "id": "agent-tools-reliability",
+      "source": "agents/agent-tools/deep-dives/agent-tools-reliability.html",
+      "title": "Agent 工具与可靠性",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "工具与执行可靠性",
+      "related": [
+        "agent-tool-design",
+        "agent-loop",
+        "agent-idempotency",
+        "agent-context-budget",
+        "agent-budget-stop",
+        "agent-leto-utility"
+      ],
+      "lectures": [],
+      "canonical": "agents/agent-tools/deep-dives/agent-tools-reliability.html"
+    },
+    {
+      "id": "evaluation-online-experiments",
+      "source": "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html",
+      "title": "评测与在线实验",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "judge-evaluation",
+        "foundation-evaluation",
+        "agent-evaluation",
+        "design-quality-regression",
+        "ranking-auc-gauc",
+        "online-cuped"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html"
+    },
+    {
+      "id": "serving-cost",
+      "source": "serving/serving-scheduler/deep-dives/serving-cost.html",
+      "title": "推理服务与成本",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "批处理、调度与执行优化",
+      "related": [
+        "serving-continuous-batching",
+        "serving-prefill-decode",
+        "serving-pd-disaggregation",
+        "serving-streaming-metrics",
+        "serving-goodput"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-scheduler/deep-dives/serving-cost.html"
+    },
+    {
+      "id": "generative-recommendation",
+      "source": "algorithm/05-evaluation/deep-dives/generative-recommendation.html",
+      "title": "搜索推荐与生成式推荐",
+      "track": "algorithm",
+      "track_title": "大模型算法",
+      "section": "评测、检索与多模态",
+      "related": [
+        "retrieval-rag",
+        "decoding-sampling",
+        "dpo",
+        "foundation-embedding",
+        "agent-product-value",
+        "semantic-id-rq",
+        "constrained-beam-search",
+        "gram-rr",
+        "redmall",
+        "search-dual-history"
+      ],
+      "lectures": [],
+      "canonical": "algorithm/05-evaluation/deep-dives/generative-recommendation.html"
+    },
+    {
+      "id": "self-improving-search-agents",
+      "source": "agents/agent-tools/deep-dives/self-improving-search-agents.html",
+      "title": "自我提升搜索 Agent：Policy-Guided Task Synthesis",
+      "track": "agents",
+      "track_title": "Agent 与智能应用",
+      "section": "工具与执行可靠性",
+      "related": [
+        "agent-tool-design",
+        "agent-loop",
+        "agent-context-budget",
+        "agent-rag-evidence",
+        "grpo"
+      ],
+      "lectures": [],
+      "canonical": "agents/agent-tools/deep-dives/self-improving-search-agents.html"
+    },
+    {
+      "id": "inference-compilation-debugging",
+      "source": "serving/serving-operations/deep-dives/inference-compilation-debugging.html",
+      "title": "在线推理与编译排障",
+      "track": "serving",
+      "track_title": "推理与 Serving Infra",
+      "section": "性能测量、可观测性与上线",
+      "related": [
+        "serving-trace-diagnosis",
+        "serving-kv-cache",
+        "serving-prefix-cache",
+        "serving-cuda-graphs",
+        "diagnose-gpu-step"
+      ],
+      "lectures": [],
+      "canonical": "serving/serving-operations/deep-dives/inference-compilation-debugging.html"
+    },
+    {
+      "id": "technical-decisions-collaboration",
+      "source": "practice/design-debug/deep-dives/technical-decisions-collaboration.html",
+      "title": "资深岗位的判断与协作",
+      "track": "practice",
+      "track_title": "手写与系统设计",
+      "section": "系统设计与故障诊断",
+      "related": [
+        "design-quality-regression",
+        "design-training-budget",
+        "agent-product-value",
+        "foundation-evaluation",
+        "agent-model-routing"
+      ],
+      "lectures": [],
+      "canonical": "practice/design-debug/deep-dives/technical-decisions-collaboration.html"
+    }
+  ]
+}

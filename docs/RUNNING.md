@@ -1,6 +1,6 @@
 # 从克隆到可验证结果
 
-本页由 `scripts/example_catalog.py` → `scripts/generate_run_docs.py` 生成；根 README、入门指南和代码页共用命令来源。不要手工修改生成区。
+本页由 `scripts/example_catalog.py` → `scripts/generate_run_docs.py` 生成，只维护旧实现的运行步骤。新知识点的命令和判据在各 `examples/*/catalog.json` 维护，由目录、专题页与 CLI 共用。不要手工修改本页。
 
 [工作台](../interview/index.html) · [入门指南](../interview/GUIDE.md) · [注意力源码](../llm_lab/attention.py)
 
@@ -25,7 +25,7 @@ python -m llm_lab.attention --device cpu
 
 成功时输出 JSON：`device` 为 `cpu`，`output_and_gradient`、`future_leakage`、`rope_relative_position` 都为 `passed`，`cached_chunk_max_error` 为很小的浮点误差。退出码为 0；不是网页内执行，也不是热力图。
 
-**这条 `python -m llm_lab.attention --device cpu` 在现有 main 已存在**，本次新增的是高亮、复制、按文件引导与统一文档生成，不需要等新 Python 入口。始终从仓库根运行，不要双击或直接执行 `llm_lab/attention.py`。关闭终端后重新 `cd coding-practice` 并激活 `.venv`。
+始终从仓库根运行，不要双击或直接执行 `llm_lab/attention.py`。关闭终端后重新 `cd coding-practice` 并激活 `.venv`。
 
 CPU 安装只需要 torch 及其自动依赖，不需要 `pip install -e .`、Node、CUDA 或 HF。仅运行 Agent / systems 标准库示例时甚至无需 torch。Windows PowerShell、逐方向命令、预期结果和排错见 [完整运行手册](../docs/RUNNING.md)，注意力讲义见 [B1](../chapters/b01_attention/README.md)。
 <!-- run-quickstart:end -->
