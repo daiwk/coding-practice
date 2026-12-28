@@ -12,11 +12,19 @@ import math
 
 
 def order(row: tuple[float, str]) -> tuple[float, str]:
+    """把 (分数,全局ID) 转为 (-分数,ID) 排序键：高分在先，同分按字符串ID升序。"""
     return -row[0], row[1]
 
 
 def sharded_topk(shards: list[list[tuple[float, str]]], k: int,
                  *, deduplicate: bool = False, validate: bool = True) -> list[tuple[float, str]]:
+    """从 M 个已按 order 排序的可变长分片中，合并最多 k 条 (score,id) 元组。
+
+    shards:[M,可变 Ns]，score 是有限实数，id 为可比较的全局字符串；k≥0。
+    validate=True 先线性检查排序/分数，否则调用者保证；不满足抛 ValueError。
+    deduplicate=True 按ID只保留首次弹出（也就是最高分）条目，重复项不占k，
+    继续拉取后继。返回列表长度≤k，分片耗尽可能不足；不修改输入/补找缺分片。
+    """
     if k < 0:
         raise ValueError("k 不能为负")
     if validate:
@@ -25,6 +33,8 @@ def sharded_topk(shards: list[list[tuple[float, str]]], k: int,
                 raise ValueError("分数必须有限")
             if any(order(a) > order(b) for a, b in zip(shard, shard[1:])):
                 raise ValueError("所有分片必须按同一规则排序")
+    # 堆只存各片当前头：(全局排序键,分片下标,片内游标)。弹出哪片就只补那片，
+    # 避免把所有候选再排一遍；s/i 也保证分数和ID完全相同时比较仍确定。
     heap = [(order(shard[0]), s, 0) for s, shard in enumerate(shards) if shard]
     heapq.heapify(heap)
     result, seen = [], set()
@@ -41,6 +51,12 @@ def sharded_topk(shards: list[list[tuple[float, str]]], k: int,
 
 
 def demo() -> dict:
+    """用内置3×3候选对照完整排序，展示每片少传候选无法精确合并的反例。
+
+    返回 exact_scores:[5]=[98,96,95,93,92]、截断后的5分数（漏93）、
+    deduplicated_tie_ids:[3]=[a,b,c] 及缺片策略文字。执行断言、不打印；
+    分数固定且含额外并列/重复ID样本，无随机数或网络检索。
+    """
     shards = [[(98, "a"), (96, "b"), (93, "c")],
               [(95, "d"), (88, "e"), (84, "f")],
               [(92, "g"), (87, "h"), (83, "i")]]
@@ -55,6 +71,7 @@ def demo() -> dict:
 
 
 def main() -> None:
+    """无业务 CLI 参数，打印完整/截断/去重三种合并结果的 JSON，返回 None。"""
     argparse.ArgumentParser(description=__doc__).parse_args()
     print(json.dumps(demo(), ensure_ascii=False, indent=2))
 

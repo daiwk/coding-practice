@@ -22,11 +22,18 @@ INTEGRATION = {"interview/index.html", "llm_lab/memory.py", "llm_lab/collectives
 
 
 class Page(HTMLParser):
+    """只收集本地HTML契约的解析器：ids集合、links文本列表、attrs标签属性列表。
+
+    stack 保存尚未闭合的非void标签名，供结束标签严格配对；不执行HTML脚本、
+    不访问链接，也不完整模拟浏览器容错解析，错误以AssertionError指出。
+    """
     def __init__(self):
+        """启用实体解码并建立四个空收集容器；尚未读取任何页面。"""
         super().__init__(convert_charrefs=True)
         self.ids, self.links, self.attrs, self.stack = set(), [], [], []
 
     def handle_starttag(self, tag, attrs):
+        """消费解析器给的标签名/属性对列表，登记ID/资源链接并压入需闭合标签；返回None。"""
         attrs = dict(attrs)
         self.attrs.append((tag, attrs))
         if "id" in attrs:
@@ -38,11 +45,19 @@ class Page(HTMLParser):
             self.stack.append(tag)
 
     def handle_endtag(self, tag):
+        """要求结束标签等于栈顶并弹栈；嵌套错误或多余结束标签触发断言。"""
         assert self.stack and self.stack[-1] == tag, f"HTML 标签不配对: {tag}, stack={self.stack}"
         self.stack.pop()
 
 
 def static_check():
+    """遍历本系统目录HTML/Markdown，核对资源、锚点及JS引用的DOM ID。
+
+    无函数参数，ROOT/REPO常量定位本地文件；只读文件不执行网页。缺失资源
+    仅允许INTEGRATION列出的待整合路径，返回这些路径的set并打印检查摘要。
+    --strict-integration下若仍有待整合项则SystemExit；结构/契约不符触发断言。
+    同时扫描training页面是验证共享资源，函数本身不会改training目录。
+    """
     pages = {}
     pending = set()
     for path in sorted(ROOT.rglob("*.html")):
@@ -99,6 +114,11 @@ def static_check():
 
 
 def same(actual, expected):
+    """递归比较同结构字典/列表/标量；数值容差abs=1e-10、rel=1e-13。
+
+    actual来自JS JSON，expected来自Python参照；键集合/列表长度也须一致，
+    不只比较交集。成功None，差异触发断言；不改变任一输入。
+    """
     if isinstance(expected, dict):
         assert set(actual) == set(expected), (set(actual), set(expected))
         for key in expected:
@@ -114,9 +134,17 @@ def same(actual, expected):
 
 
 def cross_language():
+    """把共享JS纯函数与Python参照逐组对拍，打印结果，无参数且正常返回None。
+
+    Node缺失则打印SKIP；存在时启动node -e，读取其JSON，不启动浏览器。
+    覆盖96成本配置、45个GPipe网格、9组Roofline、75组四头attention及两份
+    页表状态；expected是嵌套字典/列表，same检查数值和形状，失败抛异常。
+    """
     if not shutil.which("node"):
         print("SKIP Python↔JS parity: Node not installed (Python labs remain standalone)")
         return
+    # 内嵌JS只枚举配置并console.log JSON：attention每项是长度4的头输出，
+    # schedules每项为[stage,tick]字符串网格，不是性能采样或在线页面脚本。
     js = """
     const x=require('./assets/labs.js'), out={training:[],schedules:[],roofline:[],attention:[]};
     for(const dp of [1,4])for(const tp of [1,2])for(const pp of [1,2,4])
@@ -175,6 +203,7 @@ def cross_language():
                 expected["attention"].append([head[0] for head in cache.attend("A", [[q]] * 4, pos)])
         if size == 2:
             def snapshot():
+                """复制当前cache页表和有效/分配/空槽计数，返回可与JS paging比较的字典。"""
                 stats = cache.stats()
                 return {"tables": {s: t[:] for s, t in cache.tables.items()}, "live": stats["live_tokens"],
                         "slots": stats["allocated_slots"], "slack": stats["slack_slots"]}

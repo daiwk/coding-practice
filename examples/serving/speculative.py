@@ -16,11 +16,17 @@ import random
 
 
 def validate(p: list[float]) -> None:
+    """检查词表分布 p:[V] 非空、有限非负且总和距1≤1e-12；不合格报错，成功 None。"""
     if not p or any(not math.isfinite(x) or x < 0 for x in p) or not math.isclose(sum(p), 1, rel_tol=0, abs_tol=1e-12):
         raise ValueError("需要合法概率分布")
 
 
 def categorical(p: list[float], rng: random.Random) -> int:
+    """从概率列表 p:[V] 采一个整数词表下标 0..V-1，推进传入 RNG、不改 p。
+
+    用累积概率划分 [0,1)；若和的微小舍入使 u 落在末尾空隙，就返回最后一个
+    正概率下标，不能误选零概率项。先校验分布，无效时抛 ValueError。
+    """
     validate(p)
     u, total = rng.random(), 0.0
     for i, mass in enumerate(p):
@@ -31,6 +37,11 @@ def categorical(p: list[float], rng: random.Random) -> int:
 
 
 def residual_distribution(p: list[float], q: list[float]) -> list[float]:
+    """返回拒绝后的补采样分布 normalize(max(p-q,0))，长度仍为词表 V。
+
+    p/q 都是合法 [V] 概率列表，不修改输入；p比q少的概率不能拿来补偿，
+    所以先截到0再归一化。词表不同或 p=q（根本没有拒绝质量）抛 ValueError。
+    """
     validate(p)
     validate(q)
     if len(p) != len(q):
@@ -46,6 +57,9 @@ def first_token_law(p: list[float], q: list[float]) -> list[float]:
     """枚举提议 x 和拒绝分支，证明交付概率 = min(p,q)+(p-q)+ = p。
 
     q(x)=0 的项不会被提议，但仍可通过补采样交付，不能错误地强制 p/q。
+
+    p/q 是同长度 [V] 合法概率列表，返回 [V] 的交付概率而不是随机 token。
+    逐词表元素相加接受质量与拒绝补偿，适合与 p 做确定性数值对照；不推进 RNG。
     """
     validate(p)
     validate(q)
@@ -67,6 +81,18 @@ DRAFT = [[.4, .5, .1], [.5, .2, .3], [.1, .4, .5]]
 def speculative_generate(count: int, draft_length: int, rng: random.Random,
                          target: list[list[float]] = TARGET,
                          draft: list[list[float]] = DRAFT) -> tuple[list[int], dict]:
+    """用小 Markov 模型执行提议、左到右验证、首拒绝补采样及全接受 bonus。
+
+    target/draft 都是 [V,V] 概率列表：行是上一 token 的ID，列是下一ID，
+    每行须和为1，初始条件固定为上一ID=0。count=N≥0、draft_length=k>0；
+    rng 是调用者独立 RNG。返回 (输出ID列表[N],统计字典)，统计含 target
+    验证轮数、提议/接受草稿 token 数和拒绝轮数；N=0 返回空列表与全零计数。
+    会推进 rng，不改转移矩阵；无模型/设备或缓存副作用，长度/概率错误报错。
+
+    一轮候选长 L≤k，ps/qs 为 [L,V] 路径条件分布。拒绝第 i 项后，i+1
+    以后的条件前缀已失效，必须 break；全接受时才从 bonus:[V] 多发一项。
+    统计轮数不是 target 单步耗时，更不是 GPU 加速比。
+    """
     if count < 0 or draft_length <= 0:
         raise ValueError("输出长度非负，草稿长度为正")
     if len(target) != len(draft) or not target or any(len(p) != len(target) for p in target + draft):
@@ -105,6 +131,13 @@ def speculative_generate(count: int, draft_length: int, rng: random.Random,
 
 
 def demo() -> dict:
+    """用内置3词表转移矩阵核对精确概率和固定种子生成，不需要调用者输入。
+
+    枚举三行首 token 交付律，再用 seed=17 抽12000条双token序列核对
+    联合概率 target[0,a]*target[a,b]；seed=7 生成20项，并用完美草稿确认
+    每轮3草稿+1 bonus 共5轮。返回字典含两种误差标量、samples=12000、
+    output_tokens=20及轮次/接受数，不返回整条样本、不打印，无全局 RNG 变化。
+    """
     laws = [first_token_law(p, q) for p, q in zip(TARGET, DRAFT)]
     exact_error = max(abs(a - b) for law, ref in zip(laws, TARGET) for a, b in zip(law, ref))
     assert exact_error < 1e-12
@@ -126,6 +159,7 @@ def demo() -> dict:
 
 
 def main() -> None:
+    """无业务 CLI 参数，执行内置概率断言并打印统计 JSON，正常返回 None。"""
     argparse.ArgumentParser(description=__doc__).parse_args()
     print(json.dumps(demo(), ensure_ascii=False, indent=2))
 
