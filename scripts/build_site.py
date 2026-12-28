@@ -14,7 +14,7 @@ import markdown
 from example_catalog import EXAMPLES, SETUP, profile_for
 from site_syntax import LANGUAGES, highlight_blocks, source_code, stylesheet
 from topic_catalog import command, load as load_topics
-from topic_site import artifacts
+from topic_site import artifacts, rope_reference
 from generate_catalog import catalog as legacy_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,7 +76,7 @@ def wrapper(rel, body, raw):
     title = html.escape(rel)
     raw_url = html.escape(Path(raw).name)
     return f'''<!doctype html>
-<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}assets/directory.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}interview/assets/code-reader.js"></script></head><body><a class="skip" href="#main">跳到正文</a><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}index.html">coding-practice</a><a href="{prefix}index.html#library">知识点代码</a><a href="{prefix}interview/GUIDE.md.html">运行说明</a><a href="https://daiwk.github.io/collections/learning/llm-interview/index.html">知识主站 ↗</a><a href="{raw_url}" download>下载原始文件</a></nav><main id="main" class="doc-page"><p class="breadcrumb">文件 / {title}</p>{body}<footer><a href="{prefix}index.html">返回代码目录</a> · 下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
+<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}assets/directory.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}interview/assets/code-reader.js"></script></head><body><a class="skip" href="#main">跳到正文</a><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}index.html">coding-practice</a><a href="{prefix}index.html#library">知识点代码</a><a href="{prefix}interview/GUIDE.md.html">运行说明</a><a href="https://daiwk.github.io/collections/learning/llm-interview/index.html">知识主站 ↗</a><a href="{raw_url}" download>下载原始文件</a></nav><main id="main" class="doc-page"><p class="breadcrumb">文件 / {title}</p>{rope_reference(rel, ROOT, prefix)}{body}<footer><a href="{prefix}index.html">返回代码目录</a> · 下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
 
 
 def run_panel(rel, topics=()):

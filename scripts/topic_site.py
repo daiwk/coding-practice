@@ -1,7 +1,8 @@
 """Render the code directory and permanent topic pages from validated catalogs."""
+import ast
 import html
 import json
-from topic_catalog import GROUPS, command, mapping, search_text
+from topic_catalog import GROUPS, command, mapping, search_text, locate
 from site_syntax import highlight_blocks, source_code
 
 E = html.escape
@@ -62,6 +63,21 @@ python scripts/topics.py run &lt;id&gt;</code></pre><p>run 会显示原文、实
     return document('知识点代码目录', highlight_blocks(body), prefix)
 
 
+def rope_reference(file, root, prefix):
+    """为 RoPE 示例及其共用文件返回 rotate 源码链接，其他文件返回空串。
+
+    file 为仓库相对路径，root 是源码根 Path，prefix 从当前页面回到发布根。
+    行号由真实 AST 定位；函数位置改变后，重新构建即可刷新链接。
+    """
+    helper = 'interview/foundations/attention_lab.py'
+    if file not in ('examples/foundations/attention.py', helper):
+        return ''
+    start, end = locate(ast.parse((root / helper).read_text(encoding='utf-8')), 'rotate')
+    return (f'<p class="rope-helper">阅读示例调用的通用旋转函数：'
+            f'<a href="{prefix}{helper}.html#L{start}"><code>rotate(x, positions, theta)</code>'
+            f' · L{start}–{end}</a>。输入布局、配对方式与旋转步骤见函数注释。</p>')
+
+
 def topic(row, rows, root):
     """返回一条记录的完整专题 HTML；root 是源码所属仓库根 Path。
 
@@ -76,6 +92,7 @@ def topic(row, rows, root):
     if row['kind'] == 'reading':
         body += f'<p class="reading-note">阅读说明：{E(row["note"])}</p><p>原文：{origin}</p>'
         return document(row['title'], body, prefix)
+    body += rope_reference(row['file'], root, prefix)
     dependency = '、'.join(row['dependencies']) or '未发现第三方 import（Python 标准库）'
     body += f'''<div class="topic-meta"><p>原文：{origin}</p><p>原站分类：{E(row['lecture']['track_title'])} / {E(row['lecture']['section'])}</p><p>{KINDS[row['kind']]} · Python ≥3.10 · 静态依赖：{E(dependency)}。可选依赖与安装前提请同时核对源码注释。</p></div>
 <section id="run-example" class="topic-run" aria-labelledby="run-title"><h2 id="run-title">本地运行</h2><p>从仓库根目录执行；使用已激活的 Python 环境。<a href="../../interview/GUIDE.md.html">首次运行与依赖安装</a></p><pre><code class="language-bash">{E(command(row))}</code></pre><p><strong>预期结果：</strong>{E(row['expect'])}</p><p><strong>对照与边界：</strong>{E(row['note'])}</p></section>

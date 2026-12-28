@@ -225,7 +225,7 @@ python -m examples.interview_cases --case auc
 
 核对：AUC=.875；并列=.5；单类/空集=None。
 
-[实际源码：auc，L14–27](../examples/interview_cases.py.html#L14)。
+[实际源码：auc，L14–35](../examples/interview_cases.py.html#L14)。
 
 
 ## tokens
@@ -242,7 +242,7 @@ python -m examples.interview_cases --case tokens
 
 核对：ln2；极端 logit 差=2000；全忽略=None。
 
-[实际源码：token_loss，L30–43](../examples/interview_cases.py.html#L30)。
+[实际源码：token_loss，L38–57](../examples/interview_cases.py.html#L38)。
 
 
 ## attention
@@ -259,7 +259,7 @@ python -m examples.interview_cases --case attention
 
 核对：整段 [[2],[3],[5]]；分块 [[3],[5]]；单步 [[5]]。
 
-[实际源码：attend，L46–64](../examples/interview_cases.py.html#L46)。
+[实际源码：attend，L60–87](../examples/interview_cases.py.html#L60)。
 
 
 ## batch
@@ -276,7 +276,7 @@ python -m examples.interview_cases --case batch
 
 核对：[2,3,5,1], B=3,C=9 → [[2,3],[5],[1]]；超限明确拒绝。
 
-[实际源码：batches，L67–79](../examples/interview_cases.py.html#L67)。
+[实际源码：batches，L90–109](../examples/interview_cases.py.html#L90)。
 
 
 ## sql
@@ -293,7 +293,7 @@ python -m examples.interview_cases --case sql
 
 核对：成熟用户 3 人，转化 1/3；第七天整不计；重复订单不变；跨组拒绝。
 
-[实际源码：conversion，L82–98](../examples/interview_cases.py.html#L82)。
+[实际源码：conversion，L112–139](../examples/interview_cases.py.html#L112)。
 
 
 ## sampling
@@ -310,7 +310,7 @@ python -m examples.interview_cases --case sampling
 
 核对：[.5,.3,.2],p=.7 → [(0,.625),(1,.375)]（浮点容差）；并列按下标。
 
-[实际源码：nucleus，L101–113](../examples/interview_cases.py.html#L101)。
+[实际源码：nucleus，L142–160](../examples/interview_cases.py.html#L142)。
 
 
 ## dag
@@ -327,4 +327,4 @@ python -m examples.interview_cases --case dag
 
 核对：[2,5,3] 两前驱汇合=8；自环=None；空图=0。
 
-[实际源码：makespan，L116–139](../examples/interview_cases.py.html#L116)。
+[实际源码：makespan，L163–194](../examples/interview_cases.py.html#L163)。

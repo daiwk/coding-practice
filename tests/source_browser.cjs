@@ -74,6 +74,43 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
         ok(await page.locator('#source-code').textContent()===fs.readFileSync(path.join(root,file),'utf8'),'exact source: '+file);
         await fits(page);
       }
+      // 从真实目录进入 RoPE，再核对函数与通用 rotate 的当前位置；行号随源码生成。
+      const map = await (await page.request.get(base+'topic-map.json')).json();
+      const rope = map.topics.find(row=>row.id==='rope-position');
+      ok(Boolean(rope), 'RoPE has a real catalog record');
+      await page.goto(base);
+      await page.fill('#topic-search', 'rope-position');
+      await page.locator('[data-topic="rope-position"] .topic-title').click();
+      ok(page.url()===base+rope.topic, 'directory opens permanent RoPE topic');
+      const demoSource = fs.readFileSync(path.join(root,rope.file),'utf8');
+      const demoLine = demoSource.split('\n').findIndex(line=>line.startsWith('def rope_demo('))+1;
+      ok(rope.line_start===demoLine, 'RoPE mapping points to actual definition');
+      ok((await page.locator('#run-example').innerText()).includes('python -m examples.foundations.attention --case rope'), 'RoPE exact CLI');
+      await page.locator('#implementation a[href="#L'+demoLine+'"]').click();
+      ok(await page.locator('#L'+demoLine).evaluate(e=>e.matches(':target')), 'RoPE topic focus');
+      const visibleSource = await page.locator('#source-code').textContent();
+      for(const meaning of ['无外部形参','[B,H,T,D]=[1,1,1,4]','rotated_at_3','断言一','断言二','断言三'])
+        ok(visibleSource.includes(meaning), 'RoPE explanation preserved: '+meaning);
+      ok(await page.locator('#source-code .sd').count()>0, 'Chinese docstring highlighted');
+      await fits(page);
+      if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'rope-'+width+'.png')});
+      await page.locator('#implementation a[href$=".html#L'+demoLine+'"]').click();
+      ok(page.url()===base+rope.file+'.html#L'+demoLine, 'topic opens actual source definition');
+      ok(await page.locator('#source-code').textContent()===demoSource, 'RoPE source is complete');
+      await page.locator('[data-copy="source-code"]').click();
+      ok(await page.evaluate(()=>navigator.clipboard.readText())===demoSource, 'RoPE copy preserves comments');
+      ok(await (await page.request.get(base+rope.file)).text()===demoSource, 'RoPE raw download preserves comments');
+      const rotateFile = 'interview/foundations/attention_lab.py';
+      const rotateSource = fs.readFileSync(path.join(root,rotateFile),'utf8');
+      const rotateLine = rotateSource.split('\n').findIndex(line=>line.startsWith('def rotate('))+1;
+      await page.locator('.rope-helper a').click();
+      ok(page.url()===base+rotateFile+'.html#L'+rotateLine, 'source helper link uses actual rotate definition');
+      ok(await page.locator('#L'+rotateLine).evaluate(e=>e.matches(':target')), 'generic rotate actual line anchor');
+      ok((await page.locator('#source-code').textContent()).includes('输入输出均为[B,H,T,D]'), 'rotate axis contract visible');
+      await page.goto(base+rope.topic);
+      await page.locator('.rope-helper a').click();
+      ok(page.url()===base+rotateFile+'.html#L'+rotateLine, 'topic helper link uses actual rotate definition');
+      await fits(page);
       await context.close();
     }
     const nojs = await browser.newContext({javaScriptEnabled:false});
