@@ -14,9 +14,14 @@ class Page(HTMLParser):
         super().__init__()
         self.links, self.ids, self.root, self.viewport = [], set(), False, False
         self.stack = []
+        self.in_source = False
+        self.source_text = None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == 'code' and a.get('id') == 'source-code':
+            self.in_source = True
+            self.source_text = ''
         if 'id' in a:
             assert a['id'] not in self.ids, ('duplicate id',a['id'])
             self.ids.add(a['id'])
@@ -28,8 +33,12 @@ class Page(HTMLParser):
             self.stack.append(tag)
 
     def handle_endtag(self, tag):
+        if tag == 'code': self.in_source = False
         assert self.stack and self.stack[-1] == tag, ('unbalanced HTML',tag,self.stack)
         self.stack.pop()
+
+    def handle_data(self, value):
+        if self.in_source: self.source_text += value
 
 
 def check(output):
@@ -40,6 +49,9 @@ def check(output):
         assert not page.stack, (path,page.stack)
     checked = 0
     for path, page in pages.items():
+        if page.source_text is not None:
+            raw = Path(str(path)[:-5])
+            assert raw.is_file() and page.source_text == raw.read_text(), ('source roundtrip mismatch', path)
         for url in page.links:
             parsed = urlsplit(url)
             if parsed.scheme or parsed.netloc:

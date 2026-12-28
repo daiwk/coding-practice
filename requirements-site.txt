@@ -1,2 +1,3 @@
 # Build only; keep Python/ML and browser dependencies out of the Pages job.
 Markdown==3.8.2
+Pygments==2.19.2
