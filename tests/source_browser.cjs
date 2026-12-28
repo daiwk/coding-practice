@@ -91,7 +91,7 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
       // 页面使用平滑滚动，等目标行真正进入视口后再截图，避免只核对 URL。
       await page.waitForFunction(line => {
         const rect = document.getElementById('L'+line).getBoundingClientRect();
-        return rect.top >= 0 && rect.bottom <= innerHeight;
+        return rect.top >= 0 && rect.top <= 80;
       }, demoLine);
       const visibleSource = await page.locator('#source-code').textContent();
       for(const meaning of ['无外部形参','[B,H,T,D]=[1,1,1,4]','rotated_at_3','断言一','断言二','断言三'])
@@ -117,7 +117,7 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
       ok(page.url()===base+rotateFile+'.html#L'+rotateLine, 'topic helper link uses actual rotate definition');
       await page.waitForFunction(line => {
         const rect = document.getElementById('L'+line).getBoundingClientRect();
-        return rect.top >= 0 && rect.bottom <= innerHeight;
+        return rect.top >= 0 && rect.top <= 80;
       }, rotateLine);
       await fits(page);
       await context.close();
