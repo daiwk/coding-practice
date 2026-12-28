@@ -15,6 +15,13 @@ from example_catalog import EXAMPLES
 
 
 def main():
+    """执行 EXAMPLES 的旧文档命令并核对输出契约，成功返回 None。
+
+    跳过会安装依赖的 build 配置；命令以 shlex 拆成 argv，再用当前 Python，
+    不经 shell。cwd 为仓库根、CUDA 禁用，日志/results.json 写新临时目录；
+    训练子命令仍会写 outputs/quickstart-*，因此必须在一次性检出运行。
+    最后断言退出码、attention JSON 误差 <2e-5 与已知测试数量；失败抛异常。
+    """
     root = Path(__file__).resolve().parents[1]
     logs = Path(tempfile.mkdtemp(prefix='cp-documented-commands-'))
     env = dict(os.environ, CUDA_VISIBLE_DEVICES='', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1')

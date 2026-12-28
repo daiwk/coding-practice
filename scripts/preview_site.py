@@ -9,7 +9,12 @@ ROOT = Path(__file__).resolve().parents[1] / '_site'
 
 
 class Handler(SimpleHTTPRequestHandler):
+    """把 /coding-practice/ 挂载到构造时指定的 _site，而非仓库根。
+
+    每次请求通过 self.path 交给标准库静态服务；只提供本机预览，不用于生产授权。
+    """
     def do_GET(self):
+        """根地址重定向，前缀外 404；剥去前缀后发送静态响应，返回 None。"""
         path = urlsplit(self.path).path
         if path == '/':
             self.send_response(302); self.send_header('Location','/coding-practice/'); self.end_headers(); return
@@ -19,6 +24,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_HEAD(self):
+        """仅对挂载前缀发送静态响应头，不发送正文；前缀外（含根地址）为 404。"""
         if not self.path.startswith('/coding-practice/'):
             self.send_error(404); return
         self.path = self.path[len('/coding-practice'):]

@@ -1,18 +1,23 @@
-/* Two isolated previews only: never fetch the unreviewed public new paths. */
+/* 双站回链验收：PAIR_URL 只指向 preview_pair 提供的隔离预览，默认本机 8001。
+   需要外部已准备的讲义镜像及 counterpart 链接，本测试不修改/下载 collections。
+   逐桌面/手机检查 原文→专题→源码→原文；SCREENSHOT_DIR 非空时写截图。
+   浏览器和 Playwright 通过环境变量指定，不随站点产物发布。 */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.PAIR_URL || 'http://127.0.0.1:8001';
 let checks = 0;
+/** 条件为真累计成功数，否则立即抛错；末尾 catch 使进程非零退出。 */
 const ok = (condition, message) => { assert.ok(condition, message); checks++; };
+// 每个视口使用独立 context；finally 关闭浏览器，失败不遗留运行中的实例。
 (async () => {
  const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:['--no-sandbox']});
  const errors = [];
  try {
   for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
    const context = await browser.newContext({viewport,permissions:['clipboard-read','clipboard-write']});
-   // These tests must not quietly follow a link to the old deployed site.
+    // 公开域名的请求直接记错并中止，避免错误回链悄悄跳回已部署的旧站而误报通过。
    await context.route('https://daiwk.github.io/**', route => {errors.push('public request: '+route.request().url());route.abort();});
    const page = await context.newPage();
    page.on('pageerror', error => errors.push(error.message));
@@ -46,7 +51,8 @@ const ok = (condition, message) => { assert.ok(condition, message); checks++; };
      await page.screenshot({path:process.env.SCREENSHOT_DIR+'/pair-'+id+'-'+viewport.width+'.png'});
     }
    }
-   for (const id of map.topics.filter(r=>r.kind==='reading').map(r=>r.id)) {
+    // 纯阅读条目不能在原站伪装成可运行入口；等待静态资源加载后再断言无链接。
+    for (const id of map.topics.filter(r=>r.kind==='reading').map(r=>r.id)) {
     const row=map.topics.find(r=>r.id===id);
     await page.goto(base+'/collections/learning/llm-interview/'+row.source);
     await page.waitForLoadState('networkidle');
@@ -62,7 +68,8 @@ const ok = (condition, message) => { assert.ok(condition, message); checks++; };
     ok((await page.locator('main').innerText()).includes('python -m examples.interview_cases --case '+id),'social runnable command '+id);
     await page.goBack();
    }
-   for (const forbidden of ['/collections/.git/config','/collections/gen_learning.py','/coding-practice/.git/config','/coding-practice/%2e%2e/%2e%2e/etc/passwd']) {
+    // 预览根是公开产物而非仓库；连 URL 编码后的父目录穿越也应返回 404。
+    for (const forbidden of ['/collections/.git/config','/collections/gen_learning.py','/coding-practice/.git/config','/coding-practice/%2e%2e/%2e%2e/etc/passwd']) {
     ok((await page.request.get(base+forbidden)).status()===404,'preview excludes repository/private path');
    }
    await context.close();

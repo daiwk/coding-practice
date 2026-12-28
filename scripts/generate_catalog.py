@@ -38,6 +38,13 @@ PROMPTS = {
 
 
 def catalog():
+    """返回旧练习前端用的 32 项字典列表，不写 catalog.js 或运行练习。
+
+    24 章来自本仓库 CHAPTERS，另加 8 项交互深练并置于列表前部。
+    每项含 id/title/roles、问题与验收、command、doc/code 和可选 lab；
+    doc/code/lab 链接相对 interview/，command 则要求在仓库根目录执行。
+    这些记录不是新知识点 catalog，也不代表 32 种独立算法。
+    """
     rows = []
     for ident, directory, title, online, command, task in CHAPTERS:
         group = ident[0]

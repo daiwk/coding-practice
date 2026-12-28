@@ -9,6 +9,11 @@ NOTES = '<!-- personal-notes -->'
 
 
 def old_template(chapter_id, title, url, command, exercise, base):
+    """用旧章节六项字符串重建原模板，用于精确识别可迁移内容，不读写文件。
+
+    url 相对 base 讲义地址；command/exercise 仅插入文本，不执行。
+    返回包含旧笔记占位段的 Markdown 字符串，不是新的章节产物。
+    """
     return (f'# {chapter_id} {title}\n\n'
             f'[在线讲义]({base + url}) · [学习路线](../../docs/roadmap.md)\n\n'
             '从项目根目录激活 `.venv` 后执行。P4 需要先完成 SFT，B7 需要先完成单卡 smoke；'
@@ -19,6 +24,12 @@ def old_template(chapter_id, title, url, command, exercise, base):
 
 
 def artifacts():
+    """返回 {仓库内目标 Path: Markdown 文本}，供入口写入或检查，不自行写盘。
+
+    从 curriculum 的 CHAPTERS 字面量和严格 catalog 读取来源，生成旧章节兼容页
+    及章节映射。已有 personal-notes 标记后的内容保留；未知非模板内容拒绝覆盖，
+    抛出 ValueError。只做 AST 字面量解析，不导入训练库。
+    """
     # 旧表仅用来保留书签与编号；不 import 运行库，也不复制其命令作为新入口。
     tree = ast.parse((ROOT / 'llm_lab/curriculum.py').read_text(encoding='utf-8'))
     chapters = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)

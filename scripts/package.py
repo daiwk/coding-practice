@@ -14,7 +14,11 @@ SUFFIXES = {".py", ".sh", ".md", ".json", ".jsonl", ".txt", ".toml"}
 
 
 def included(relative):
-    """使用白名单，避免未来新增的模型缓存/输出意外进入分发包。"""
+    """按仓库相对 Path 判断是否属旧源码打包白名单，返回 bool，不检查文件内容。
+
+    根文件须精确匹配；子目录须满足目录/后缀许可且无隐藏、缓存或 local 分量。
+    使用白名单，避免未来新增的模型缓存/输出意外进入分发包。
+    """
     parts = relative.parts
     if len(parts) == 1:
         return relative.name in ROOT_FILES
@@ -23,6 +27,13 @@ def included(relative):
 
 
 def main():
+    """读取 CLI 并写旧便携 ZIP、包内文件清单和旁侧 .sha256，返回 None。
+
+    --output 相对调用 cwd（默认仓库父目录）；创建父目录并覆盖同名 ZIP。
+    从仓库白名单读取字节，记录 path/bytes/sha256，归档内统一加 coding-practice/。
+    拒绝符号链接；异常可能留下部分归档。最后打印路径、数量、字节和摘要 JSON。
+    此归档不属于 Pages 发布物，不能放进站点白名单。
+    """
     root = Path(__file__).resolve().parents[1]
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output", type=Path, default=root.parent / "coding-practice-portable.zip")

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 首参为启动策略，余下参数用 Bash 数组原样传给 llm_lab.train，不 eval 拼接字符串。
+# 相对 VENV_DIR、配置和 outputs 路径均在仓库根解释；会启动训练并写 checkpoint/日志。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 strategy="${1:-auto}"
@@ -29,6 +31,7 @@ if ! "$has_device"; then args+=(--device "$device"); fi
 visible="$("$python" -c 'import torch; print(torch.cuda.device_count() if torch.cuda.is_available() else 0)')"
 if [ "$device" = cpu ]; then visible=0; fi
 if [ -n "${NPROC_PER_NODE:-}" ]; then
+  # 显式进程数优先；否则单进程策略为 1，可见 GPU 一卡一进程，CPU ddp 默认 2。
   nproc="$NPROC_PER_NODE"
 elif [ "$strategy" = single ]; then
   nproc=1
@@ -43,6 +46,7 @@ if ! [[ "$nproc" =~ ^[1-9][0-9]*$ ]]; then
   echo "NPROC_PER_NODE必须是正整数" >&2; exit 2
 fi
 if [ "$strategy" = auto ]; then
+  # auto 仅据进程数选 single/ddp，不自动启用 FSDP；后面的断言排除设备不匹配。
   if [ "$nproc" -gt 1 ]; then strategy=ddp; else strategy=single; fi
 fi
 if [ "$strategy" = single ] && [ "$nproc" -ne 1 ]; then
@@ -58,6 +62,7 @@ if [[ "$device" == cuda* ]] && [ "$visible" -eq 0 ]; then
   echo "CUDA GPU不可用；检查安装/驱动，或选择--device cpu" >&2; exit 2
 fi
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
+# OMP_NUM_THREADS 设置每进程的 OpenMP 线程数；NCCL_DEBUG 只控制通信日志级别。
 export NCCL_DEBUG="${NCCL_DEBUG:-WARN}"
 if [ "$strategy" = single ]; then
   "$python" -m llm_lab.train --strategy single --output outputs/single "${args[@]}"

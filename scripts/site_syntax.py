@@ -14,11 +14,17 @@ LANGUAGES = {'.py': 'python', '.sh': 'bash', '.json': 'json', '.jsonl': 'json',
 
 
 def tokens(text, language):
+    """把原始 text 转为每行一项的已转义 HTML 列表，不改变原文空白。
+
+    language 是显式 Pygments 名称，未知名按纯文本处理，不猜语言或执行代码。
+    返回长度等于 text 中换行数加一，末尾换行对应最后一个空行；空串也是一项。
+    HTML 标签仅包裹 token，取 textContent 应能还原输入（包括制表符）。
+    """
     try:
         lexer = get_lexer_by_name(language)
     except ClassNotFound:
         lexer = TextLexer()
-    # Unlike get_tokens(), this does not strip newlines, expand tabs or append LF.
+    # 用底层接口，避免高级接口去掉/补上换行或展开制表符，使复制与下载不再一致。
     lines = ['']
     for _, kind, value in lexer.get_tokens_unprocessed(text):
         while kind not in STANDARD_TYPES:
@@ -33,8 +39,13 @@ def tokens(text, language):
 
 
 def source_code(text, language):
+    """返回完整源码区 HTML：复制按钮、可定位的逐行 span 和高亮代码。
+
+    text 是整份原文而非摘要；每行 id=L1/L2…，行号由 CSS 伪元素显示，
+    不成为文本节点，因此复制 textContent 不会混入数字，也不截断多行 docstring。
+    """
     lines = tokens(text, language)
-    # Numbers live in CSS pseudo-elements, not the selectable/copied source.
+    # 行号放 data-line，CSS 负责画出来；不要把数字拼进 code 的文本内容。
     body = '\n'.join(f'<span class="source-line" id="L{i}" data-line="{i}">{line}</span>'
                      for i, line in enumerate(lines, 1))
     return ('<p class="code-tools"><button type="button" data-copy="source-code">复制源码</button> '
@@ -43,12 +54,19 @@ def source_code(text, language):
 
 
 class HighlightBlocks(HTMLParser):
-    """Transform only <pre><code class=language-…>; preserve every other byte."""
+    """仅高亮紧接 pre 的带 language-* 标记的 code，不处理普通正文。
+
+    output 保存外层 HTML 片段；capture 为 None 或 [语言名, 代码片段列表]。
+    代码实体先保留，到闭合 code 时解码一次，再由 tokens 安全转义与着色。
+    普通起始标签保留原写法，其他 HTMLParser 事件按各处理器重建文本。
+    """
     def __init__(self):
+        """禁用实体自动转换，初始化输出缓冲和空捕获状态。"""
         super().__init__(convert_charrefs=False)
         self.output, self.capture = [], None
 
     def handle_starttag(self, tag, attrs):
+        """识别显式语言代码块并开始捕获；其余标签写入当前缓冲，返回 None。"""
         raw = self.get_starttag_text()
         a = dict(attrs)
         language = next((c[9:] for c in a.get('class', '').split() if c.startswith('language-')), None)
@@ -61,6 +79,7 @@ class HighlightBlocks(HTMLParser):
             self.output.append(raw)
 
     def handle_endtag(self, tag):
+        """闭合捕获的 code 时高亮并清空状态；其他结束标签照常输出。"""
         if tag == 'code' and self.capture is not None:
             language, parts = self.capture
             value = html.unescape(''.join(parts))
@@ -70,17 +89,36 @@ class HighlightBlocks(HTMLParser):
             self.emit(f'</{tag}>')
 
     def emit(self, value):
+        """将字符串片段追加到当前代码缓冲或外层输出，不自行转义，返回 None。"""
         (self.capture[1] if self.capture is not None else self.output).append(value)
 
-    def handle_data(self, value): self.emit(value)
-    def handle_entityref(self, value): self.emit('&' + value + ';')
-    def handle_charref(self, value): self.emit('&#' + value + ';')
-    def handle_comment(self, value): self.emit('<!--' + value + '-->')
-    def handle_decl(self, value): self.emit('<!' + value + '>')
-    def handle_startendtag(self, tag, attrs): self.emit(self.get_starttag_text())
+    def handle_data(self, value):
+        """保留普通文本及空白，交给 emit 路由到当前缓冲。"""
+        self.emit(value)
+
+    def handle_entityref(self, value):
+        """补回命名实体的 & 和分号，避免捕获阶段提前解码。"""
+        self.emit('&' + value + ';')
+
+    def handle_charref(self, value):
+        """补回数字实体的 &# 和分号，保留原引用形式。"""
+        self.emit('&#' + value + ';')
+
+    def handle_comment(self, value):
+        """补回注释定界符，将注释交给当前输出缓冲。"""
+        self.emit('<!--' + value + '-->')
+
+    def handle_decl(self, value):
+        """补回声明的 <!…> 外壳，例如文档类型声明。"""
+        self.emit('<!' + value + '>')
+
+    def handle_startendtag(self, tag, attrs):
+        """保留自闭合标签原文，不从属性列表重新拼装。"""
+        self.emit(self.get_starttag_text())
 
 
 def highlight_blocks(body):
+    """返回仅显式语言代码块被高亮的 HTML 字符串；未闭合捕获块触发断言。"""
     parser = HighlightBlocks()
     parser.feed(body)
     parser.close()
@@ -89,8 +127,9 @@ def highlight_blocks(body):
 
 
 def stylesheet():
+    """返回 token 配色及阅读器布局 CSS 字符串；不写文件、不按设备删减代码。"""
     class SiteStyle(Style):
-        # All foregrounds meet WCAG AA 4.5:1 against #f0f0f0 (unit tested).
+        """Pygments 样式字段：背景和各 token 前景；单测要求对比度至少 4.5:1。"""
         background_color = '#f0f0f0'
         styles = {Token: '#20332f', Token.Comment: 'italic #526557',
                   Token.Keyword: 'bold #7040a0', Token.Name.Builtin: '#205b87',

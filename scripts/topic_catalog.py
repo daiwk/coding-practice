@@ -19,11 +19,17 @@ SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\Z')
 
 
 def require(condition, message):
+    """条件为假时抛出带 message 的 ValueError；通过时返回 None。"""
     if not condition:
         raise ValueError(message)
 
 
 def relative_path(value):
+    """将规范的相对 POSIX 路径字符串转为 PurePosixPath，不访问磁盘。
+
+    不接受绝对路径、点目录、反斜杠或 URL/控制字符，避免同一文件有不同写法。
+    相对仓库还是讲义目录由调用方决定；不合规时抛出 ValueError。
+    """
     require(isinstance(value, str) and bool(value) and '\\' not in value, f'invalid path: {value!r}')
     path = PurePosixPath(value)
     require(not path.is_absolute() and path.as_posix() == value and
@@ -33,6 +39,11 @@ def relative_path(value):
 
 
 def local_file(root, rel):
+    """返回 root / rel 的 Path；文件须存在、解析后仍在 root 内且无符号链接。
+
+    root 是调用方指定的仓库根 Path，rel 是相对它的规范路径字符串。
+    这里只校验路径，不读取文件；缺失、越界或链接路径抛出 ValueError。
+    """
     path = root / relative_path(rel)
     require(path.is_file() and path.resolve().is_relative_to(root.resolve()), f'missing/outside source: {rel}')
     require(not any(p.is_symlink() for p in [path, *path.parents] if p != root.parent), f'symlink source: {rel}')
@@ -40,13 +51,20 @@ def local_file(root, rel):
 
 
 def source_key(value):
+    """去掉来源字符串可选的 learning/llm-interview/ 前缀，其他内容原样返回。"""
     prefix = 'learning/llm-interview/'
     return value[len(prefix):] if value.startswith(prefix) else value
 
 
 def symbols(tree):
+    """从模块 AST 返回 {限定定义名: (起行, 止行)}，行号从 1 开始且含两端。
+
+    递归函数、异步函数和类的直接 body，例如 Ring.estimate；不执行源码，
+    也不深入 if/try 等控制块寻找定义。装饰器行不在定义的起行内。
+    """
     result = {}
     def visit(body, prefix=''):
+        """遍历一层语句列表，将定义及其嵌套定义写入外层 result；返回 None。"""
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 name = prefix + node.name
@@ -57,6 +75,7 @@ def symbols(tree):
 
 
 def locate(tree, focus):
+    """以限定名或唯一短名查 AST，返回含首尾的行号对；缺失或短名歧义时报错。"""
     found = symbols(tree)
     if focus in found:
         return found[focus]
@@ -66,6 +85,11 @@ def locate(tree, focus):
 
 
 def module_file(root, module):
+    """将 a.b 模块名解析为仓库相对 .py 或包的 __main__.py 路径字符串。
+
+    先查 a/b.py 再查 a/b/__main__.py，并校验真实本地文件；不 import。
+    模块名无效、入口缺失或路径不安全时抛出 ValueError。
+    """
     require(re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', module) is not None, f'invalid module {module!r}')
     for candidate in (module.replace('.', '/') + '.py', module.replace('.', '/') + '/__main__.py'):
         if (root / candidate).is_file():
@@ -75,6 +99,12 @@ def module_file(root, module):
 
 
 def entry_file(root, argv):
+    """静态校验命令字符串列表，返回相对 root 的 Python 入口文件名。
+
+    只接受 python/python3 后接 .py 或 -m 模块；其余元素仍是字面参数，
+    不解析 shell。拒绝控制字符及机器绝对路径，但不替目标 CLI 校验选项。
+    无效命令抛出 ValueError；本函数不启动进程。
+    """
     require(isinstance(argv, list) and len(argv) >= 2 and all(isinstance(a, str) and a and
             not any(c in a for c in '\x00\n\r') for a in argv), 'argv must be nonempty literal strings')
     require(argv[0] in ('python', 'python3'), 'only local Python entries are supported (no shell or -c)')
@@ -91,7 +121,14 @@ def entry_file(root, argv):
 
 
 def python_closure(root, entries):
-    """Return local Python dependencies and external import names, without importlib."""
+    """静态追踪入口的本地 Python 依赖，不 import 或执行任何被分析模块。
+
+    root 为仓库根 Path；entries 为相对此根的 .py 路径可迭代对象。
+    返回 (本地路径 set[str], 排序后的外部顶层模块 list[str])。
+    包 __init__.py、相对导入和直接脚本的同目录导入也会进入闭包。
+    可选分支的 import 同样计入；动态导入和运行期修改搜索路径不在分析内。
+    非法路径、运行产物目录或无效 Python 源码会报错，不产生文件。
+    """
     pending, files, external = list(entries), set(), set()
     while pending:
         rel = pending.pop()
@@ -103,7 +140,7 @@ def python_closure(root, entries):
         path = local_file(root, rel)
         require(path.suffix == '.py', f'not Python: {rel}')
         tree = ast.parse(path.read_text(encoding='utf-8'), filename=rel)
-        # Package initializers also execute when a module is run/imported.
+        # -m 和包导入也会执行父包初始化；只收集入口本身会漏掉这些源码。
         for parent in Path(rel).parents:
             init = (parent / '__init__.py').as_posix()
             if parent != Path('.') and (root / init).is_file() and init not in files:
@@ -117,6 +154,7 @@ def python_closure(root, entries):
                 if node.level:
                     parts = list(Path(rel).parent.parts)
                     require(node.level <= len(parts), f'relative import outside repository: {rel}')
+                    # 一点是当前包；两点才去掉一层父目录，故这里保留 +1。
                     base = '.'.join(parts[:len(parts)-node.level+1] + ([base] if base else []))
                 names = [base] + [base + '.' + a.name for a in node.names if a.name != '*']
             for name in names:
@@ -133,15 +171,25 @@ def python_closure(root, entries):
 
 
 def command(row):
-    # shlex.join renders a POSIX copyable command; execution never parses it.
+    """将记录的 argv 转为可复制的 POSIX 引用字符串；仅展示，不用于执行解析。"""
     return shlex.join(row['argv'])
 
 
 def search_text(row):
+    """把已补齐记录的标题、来源、路径、符号、说明、argv 和依赖拼成搜索字符串。"""
     return ' '.join([row[k] for k in ('id', 'title', 'source', 'file', 'focus', 'note')] + row['argv'] + row['dependencies'])
 
 
 def load(root=ROOT, require_all=False):
+    """读取并校验根目录快照与六组 catalog，返回 (rows, missing, index)。
+
+    rows 是新建的字典列表：保留原字段，并补齐 group/origin/canonical、
+    lecture 来源字典、start/end 行号、dependencies 外部模块和 python_files。
+    reading 的行号为 None、文件/命令为空；其他记录必须定位到真实定义和入口。
+    missing 是缺文件的分类名列表；index 是原快照字典。require_all=True
+    还要求六组非空且覆盖所有非重定向原文，而不只是六个文件存在。
+    只读 JSON/Python；契约不符抛 ValueError，I/O、JSON、AST 错误向上传播。
+    """
     index = json.loads((root / 'lecture-index.json').read_text(encoding='utf-8'))
     require(index['repository'] == 'daiwk/collections' and
             index['base'] == 'https://daiwk.github.io/collections/learning/llm-interview/' and
@@ -195,6 +243,11 @@ def load(root=ROOT, require_all=False):
 
 
 def mapping(rows, missing, index):
+    """将 load 的三项结果转为可 JSON 序列化的双向映射字典，不写文件。
+
+    topics 每项含原文 URL、专题相对路径/永久链接、argv、依赖及源码行号。
+    code 相对发布根目录并带 #L 起行；reading 的 code 为空、行号为 None。
+    """
     return dict(schema_version=1, upstream={k: index[k] for k in ('repository', 'ref', 'commit', 'base')},
                 missing_catalogs=missing, topics=[dict(id=r['id'], title=r['title'], group=r['group'], kind=r['kind'],
                     source=r['source'], source_url=r['origin'], canonical_source_url=r['canonical'],

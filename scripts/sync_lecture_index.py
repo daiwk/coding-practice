@@ -17,15 +17,27 @@ TRACKS = ('foundations', 'algorithm', 'models', 'training', 'serving', 'agents',
 
 
 def api(path):
+    """通过 gh api 读取固定 REPO 下的 API 相对路径，返回解码后的 JSON 对象。
+
+    需要现有 gh 及网络/权限；子进程、认证、限流或 JSON 错误不吞掉。
+    """
     return json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/{path}'], text=True))
 
 
 def content(path, ref):
+    """读取上游仓库 path 在 ref 的内容，将 API 的 base64 字段解为 UTF-8 字符串。"""
     data = api(f'contents/{path}?ref={ref}')
     return base64.b64decode(data['content']).decode('utf-8')
 
 
 def snapshot(ref):
+    """固定 ref 到一次提交并返回短元数据字典，不执行远端 Python 或写盘。
+
+    通过 API 读取完整文件树、CHAPTERS 字面量及七条路线 JSON；保留标题、
+    source/canonical、分类、related/lectures 关系，不复制讲义正文。
+    每个 source 须在固定树中；树截断或引用缺失触发断言，网络/解析错误向上传播。
+    返回含 repository/ref/commit/base/entries；ref 字段按现有格式固定为 master。
+    """
     commit = api(f'commits/{ref}')['sha']
     tree = api(f'git/trees/{commit}?recursive=1')
     assert not tree.get('truncated'), 'upstream tree truncated'

@@ -1,5 +1,7 @@
 'use strict';
-// Reuse the private Playwright/Chromium environment; no browser dependency ships.
+/* 源码阅读器验收：SITE_URL 指向生成预览站，SITE_PYTHON 指向已有站点依赖的解释器。
+   复用站外 PLAYWRIGHT_MODULE/CHROMIUM_EXECUTABLE；SCREENSHOT_DIR 可选写图。
+   本地读取原始文件作为逐字符基准，浏览器只展示/复制，不执行样例中的 Python。 */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,9 +10,12 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.SITE_URL || 'http://127.0.0.1:8000/coding-practice/';
 const root = path.resolve(__dirname, '..');
 let checks = 0;
+/** 断言布尔条件并累计成功数；异常交给入口输出和非零退出。 */
 function ok(value, message) { assert.ok(value, message); checks++; }
+/** 检查整页无水平溢出（CSS px，允许 1px 舍入）；不禁止源码块自身水平滚动。 */
 async function fits(page) { ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no page overflow: ' + page.url()); }
 
+// 桌面/两种手机宽度分别独立 context；剪贴板成功和拒绝两条路径都与原文件比较。
 (async () => {
   const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:['--no-sandbox']});
   const errors = [], bad = [];
@@ -76,6 +81,7 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
     ok(await p.locator('#source-code .kn').count()>0,'highlighting works without JS');
     ok(await p.locator('#run-example').isVisible(),'guide works without JS');
     await nojs.close();
+    // 只调用本仓库高亮器构造内存页面：未知语言的 script 必须显示为文字，不执行。
     const fixture = execFileSync(process.env.SITE_PYTHON || 'python', ['-c',
       'import sys; sys.path.insert(0,"scripts"); from site_syntax import highlight_blocks; print(highlight_blocks(\'<pre><code class="language-unknown-example">&lt;script&gt;window.injected=true&lt;/script&gt; &amp;\\n</code></pre>\'))'], {cwd:root,encoding:'utf8'});
     const escaped = await browser.newPage(); await escaped.setContent(fixture);

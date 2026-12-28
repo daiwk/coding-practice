@@ -6,6 +6,11 @@ from topic_catalog import ROOT, load
 
 
 def render():
+    """读取严格 catalog 与固定来源，返回逐文章审核表 Markdown，不写文件。
+
+    区分 canonical 文章与重定向别名，分别统计记录、不同 argv 和文件/符号。
+    源码链接采用本次 AST 行号；数据缺失或校验失败向上传播。
+    """
     rows, _, index = load(require_all=True)
     by_source = {r['source']: r for r in rows}
     articles = [r for r in index['entries'] if r['source'] == r['canonical']]
@@ -21,6 +26,7 @@ def render():
              '“独立入口”只说明本篇有单独命令/阅读位置，并不表示文件中所有工具都独立重写。CPU 运算、合成时间、解析估计和未完成的论文特性在逐条边界中区分。', '',
              '| 原文章 | 分类与源码符号 | 核对结果 | 机制范围与未实现部分 |', '|---|---|---|---|']
     labels = {'runnable': '独立入口', 'shared': '共用实现', 'reading': '纯阅读'}
+    # 表格单元格中的竖线会被当列分隔符，换行会切断当前行；只在展示时处理。
     escape = lambda value: value.replace('|', '\\|').replace('\n', ' ')
     for article in articles:
         row = by_source.get(article['source'])

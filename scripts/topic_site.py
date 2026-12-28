@@ -10,6 +10,11 @@ KINDS = {'runnable': '独立入口', 'shared': '共用实现', 'reading': '阅�
 
 
 def document(title, body, prefix='', source=''):
+    """返回站点公共 HTML 外壳；title/source 转义，body 须已是可信渲染片段。
+
+    prefix 是页面目录回到发布根的相对前缀；source 非空时记录原文件相对地址，
+    让检查器从当前页定位原文并核对完整文本，不把专题的两层目录误当源码目录。
+    """
     return f'''<!doctype html>
 <html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="按原站知识点查代码、定位函数，在本地运行并核对结果。"><title>{E(title)} · coding-practice</title><link rel="stylesheet" href="{prefix}assets/directory.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}assets/directory.js"></script><script defer src="{prefix}interview/assets/code-reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header class="directory-header"><a class="brand" href="{prefix}index.html">coding-practice<span>知识点代码目录</span></a><nav aria-label="主导航"><a href="{prefix}index.html#library">找代码</a><a href="{prefix}index.html#legacy">已有实验</a><a href="{prefix}interview/GUIDE.md.html">运行说明</a><a href="{BASE}">知识主站 ↗</a></nav></header>
@@ -17,6 +22,12 @@ def document(title, body, prefix='', source=''):
 
 
 def directory(rows, missing, index, legacy, prefix=''):
+    """将已校验记录渲染为含六组表格的完整目录字符串，不读写文件。
+
+    rows/index 来自 load，legacy 为旧练习字典列表；missing 保留在接口中，
+    当前空分类提示按实际 rows 决定。prefix 为根页的空串或旧入口的 ../。
+    所有记录先静态写入 DOM，data-search 提供前端筛选；无 JS 也能访问链接。
+    """
     groups = []
     options = ''.join(f'<option value="{key}">{label}</option>' for key, label in GROUPS.items())
     for group, label in GROUPS.items():
@@ -52,6 +63,12 @@ python scripts/topics.py run &lt;id&gt;</code></pre><p>run 会显示原文、实
 
 
 def topic(row, rows, root):
+    """返回一条记录的完整专题 HTML；root 是源码所属仓库根 Path。
+
+    reading 只展示边界和来源；可运行项读 row.file 的整份 UTF-8 源码，
+    不按 start/end 裁剪，行号仅用于聚焦。命令只展示，不执行。
+    rows 用于链接共用文件或来源相关的专题；文件读取错误直接向上传播。
+    """
     prefix = '../../'
     ident = row['id']
     origin = f'<a href="{E(row["origin"])}">{E(row["title"])} ↗</a>'
@@ -73,6 +90,7 @@ def topic(row, rows, root):
 
 
 def artifacts(rows, missing, index, root, legacy):
+    """返回 {发布根相对路径: 文本}，含双首页、JSON 映射及每条专题；不写磁盘。"""
     result = {'index.html': directory(rows, missing, index, legacy),
               'interview/index.html': directory(rows, missing, index, legacy, '../'),
               'topic-map.json': json.dumps(mapping(rows, missing, index), ensure_ascii=False, indent=2) + '\n'}

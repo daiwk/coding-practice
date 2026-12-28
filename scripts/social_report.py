@@ -6,12 +6,18 @@ from topic_catalog import ROOT, load, locate
 
 
 def load_social():
+    """读取根目录社招 JSON 的 entries 列表；断言恰有 25 个不同 ID，不写文件。"""
     records = json.loads((ROOT / 'social-interview.json').read_text(encoding='utf-8'))['entries']
     assert len(records) == len({r['id'] for r in records}) == 25
     return records
 
 
 def render():
+    """返回 25 道社招命题的 Markdown 关联表，不执行示例或写盘。
+
+    读取社招记录、严格专题目录及 interview_cases 的 AST，定位七种 case 的
+    真实函数首尾行；其他条目关联机制子集，并保留各题未覆盖边界。
+    """
     records = load_social()
     rows = {r['id']: r for r in load(require_all=True)[0]}
     tree = ast.parse((ROOT / 'examples/interview_cases.py').read_text(encoding='utf-8'))
