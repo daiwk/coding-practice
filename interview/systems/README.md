@@ -43,7 +43,7 @@ PYTHONDONTWRITEBYTECODE=1 python interview/systems/verify.py
 - 根 README 仅 `# coding-practice`；ZIP 内 README 有原实验路线与机器历史，均已先读再选题。
 - 原归档 95,874 B，64 个条目，总解压 172,612 B；检查 CRC（`zipfile.read`）、绝对路径、`..`、Windows 驱动/反斜杠路径、符号链接、重复路径和压缩比例，没有异常。
 - 没有 `.git`、密钥/`.env`、虚拟环境、模型、缓存或机器输出需要排除；不执行包内安装或启动脚本。包内机器描述只作为历史文字，不视为本机事实。
-- 只提取至权限 `0700` 的私有 `/tmp/llm-systems-reference-*` 阅读，原 ZIP 保留不变；Git 改动范围仅本目录。
+- 只提取至权限 `0700` 的私有临时目录阅读，原 ZIP 保留不变；原方向提交的 Git 改动范围仅本目录。
 - SHA-256：`d73db52a3bb0bb1379a94a8de1b1ebb8acbe6f8a17423ad9af2a4962b1099140`。
 
 ## 讲述顺序与证据等级

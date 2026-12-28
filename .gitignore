@@ -7,3 +7,5 @@ models/
 data/local/
 .pytest_cache/
 *.egg-info/
+_site/
+.preview/

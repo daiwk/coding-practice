@@ -1,0 +1,58 @@
+{
+  "scope": "Local integration acceptance; not production, generalization or GPU performance evidence",
+  "date": "2026-12-28",
+  "branch": "daiwk/llm-interview",
+  "source_commits": {
+    "recovery": "74d4549",
+    "foundations": "4809579",
+    "post_training": "3ce6c97",
+    "agents": "3f4c942f8c4577aaa9c3814eeae852a85f10e072",
+    "systems": "0860e1b769c3023a444da80b412f4013d5c33a96"
+  },
+  "environment": {
+    "python": "3.12.4",
+    "pytorch": "2.9.1; CUDA_VISIBLE_DEVICES empty for all lab commands",
+    "node": "24.24.0",
+    "markdown": "3.8.2",
+    "playwright": "1.56.1",
+    "chromium": "156.0.8078.149"
+  },
+  "lab_checks": {
+    "runner": "python scripts/validate_labs.py",
+    "unique_commands_verified_exit_0": 38,
+    "python_test_methods": {"foundations": 27, "post_training": 12, "agents": 23, "systems": 15, "original_checks": 8},
+    "foundations_node_tests": 6,
+    "systems_js_numeric_assertions": 332,
+    "systems_strict_integration": "passed, no pending resources",
+    "systems_python_js_parity": {"costs": 96, "schedules": 45, "rooflines": 9, "attentions": 75, "paging_states": 2},
+    "original_training": "2 FP32 CPU steps, save/load and full/cache greedy parity",
+    "original_post_training": "SFT/DPO/LoRA/PPO/GRPO each 2 CPU steps; fresh SFT checkpoint used for DPO/LoRA",
+    "cpu_ddp": {"world_size": 2, "backend": "gloo", "steps": 2, "parameters": 25696, "global_batch_size": 4}
+  },
+  "site_checks": {
+    "catalog_original_chapters": 24,
+    "catalog_new_labs": 8,
+    "build_unit_tests": 5,
+    "allowlisted_source_files": 131,
+    "html_pages": 114,
+    "total_output_files": 238,
+    "local_links_and_anchors": 1010,
+    "two_clean_builds_identical": true,
+    "balanced_html_relative_links_anchors_hashes": "passed; exact counts printed by scripts/check_site.py",
+    "explicit_allowlist": "site-manifest.json",
+    "excluded": ["original ZIP", "private reviews", "machine history", "checkpoints", "dependencies", "credentials"]
+  },
+  "browser_checks": {
+    "runner": "tests/site_browser.cjs",
+    "assertions_passed": 138,
+    "interaction_viewports": [[1440, 1000], [390, 844]],
+    "additional_layout_widths": [320, 768, 1024],
+    "covered": ["search and combined filters", "URL restoration", "empty results", "keyboard shortcut and focus", "completion persistence", "review scores and text-only notes", "confirmed reset", "unrelated storage preserved", "all four route interactions", "Markdown and code readers", "missing archive returns 404", "storage denied/corrupt fallbacks", "JavaScript-disabled static routes", "file offline search"],
+    "defects_fixed": ["foundation narrow-screen TOC expanded grid min-content width", "inference long numeric paragraph overflowed viewport"],
+    "screenshots": ["home-1440.png", "home-390.png", "home-fold-1440.png", "home-fold-390.png", "practice-1440.png", "practice-390.png"],
+    "artifact_policy": "Screenshots and complete execution logs retained in private external tools directory; not published"
+  },
+  "external_links": {"unique_HEAD_requests": 61, "HTTP_200": 60, "restricted": [{"url": "https://pytorch.org/get-started/locally/", "status": 403}]},
+  "not_run": ["HF model downloads and real-checkpoint LoRA", "CUDA FSDP/NCCL/TP", "CUDA or Triton kernels", "compile performance", "production serving load tests", "physical phones", "Safari and Firefox", "assistive technology audit"],
+  "remote_mutations": "None: no push, PR, Pages publish or repository settings change"
+}
