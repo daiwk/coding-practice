@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent 工程练习 · 执行、恢复与评估</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="../assets/shell.css">
+  <script defer src="demo-data.js"></script><script defer src="app.js"></script>
+</head>
+<body><a class="skip" href="#main">跳到正文</a>
+<nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="../index.html">cp_ / Coding Practice</a><a href="../index.html#library">全部题库</a><a href="../index.html#paths">岗位路线</a><a class="shell-review" href="../practice.html?id=A8#review">A8 复盘</a><a class="shell-review" href="../practice.html?id=A9#review">A9 复盘</a></nav>
+<header><a href="../index.html">← 面试总览</a><span>OFFLINE LAB / 02 EXERCISES</span></header>
+<main id="main">
+  <section class="hero" id="top">
+    <p class="eyebrow">基座 · 后训练 · Agent · 训练推理平台</p>
+    <h1>答案正确之外，<br>还要执行可靠。</h1>
+    <p class="lead">从“超时后要不要重试”这道白板题出发，亲手检查权限、幂等、恢复与评估。规则模型、本地工具、真实可复现轨迹，不需要在线 API。</p>
+    <div class="tags"><span>Python 标准库 / CPU</span><span>两组 60–90 分钟</span><span>23 项自动测试</span></div>
+    <nav aria-label="本页目录"><a href="#runtime">01 工具执行</a><a href="#evaluation">02 多步评估</a><a href="#quiz">03 自测</a><a href="#reading">04 资料</a></nav>
+  </section>
+  <aside class="notice"><strong>先做再看。</strong>这是工程教学小系统，不是企业真题或性能 benchmark。没有真实交易、shell 调用或模型训练。页面回放数据由 Python 参考实现生成，所有成本单位均为<strong>虚拟毫秒</strong>。<a href="README.md">完整讲义、题面与追问 →</a></aside>
+  <section id="runtime">
+    <p class="eyebrow">01 / 中高阶 · 工具执行</p><h2>超时了，到底有没有下单？</h2>
+    <p>模型申请预订 1 本 agent-book。工具可能提交前超时，也可能已经提交、只丢了响应。请先画出状态机，再回答：如何保证重试与恢复不会重复副作用？</p>
+    <div class="grid"><article class="card"><h3>契约</h3><pre><code>{"tool":"reserve", "args":{
+  "sku":"agent-book", "qty":1
+}}</code></pre><p>宿主单独配置权限、request_id 和预算。qty 必须为整数 1–3，true 不是合法整数。额外字段一律拒绝。</p></article>
+      <article class="card"><h3>白板不变量</h3><ul><li>同一业务操作跨重试使用同一个 key。</li><li>副作用与服务端去重账本原子提交。</li><li>崩溃恢复不能重置 attempt 或预算。</li><li>工具文本只有观察权限，没有授权能力。</li></ul></article></div>
+    <h3>可操作轨迹回放</h3><p>选择故障，再逐步推进。这里展示的只是工具事件，不是模型私有思维链。检查右侧的 attempt / 时间以及最终副作用数。</p>
+    <div class="lab">
+      <label for="scenario">故障场景</label>
+      <select id="scenario"><option value="success">正常成功</option><option value="timeout-before">提交前超时</option><option value="timeout-after" selected>提交后丢响应</option><option value="crash">提交后执行器退出 / 恢复</option><option value="denied">宿主拒绝权限</option><option value="invalid">非法参数 qty=true</option><option value="exhausted">连续超时耗尽尝试</option></select>
+      <div class="controls"><button id="previous" type="button">上一步</button><button id="next" type="button">下一步</button><button id="reset" type="button">重置</button><span id="step-label" aria-live="polite"></span></div>
+      <label for="step">轨迹位置</label><input id="step" type="range" min="0" max="6" value="0">
+      <ol id="states" class="states" aria-label="已发生事件"></ol>
+      <pre id="event" aria-live="polite"></pre><p id="runtime-summary" class="result"></p>
+    </div>
+    <details><summary>推导：为什么提交后超时是 8ms，恢复是 7ms？</summary><p>超时预留 5ms，退避 1ms，再次成功实际用 2ms：5+1+2=8ms。崩溃后旧调用按最坏 5ms 计，新执行器直接重放用 2ms，没有退避，合计 7ms。二者副作用都只有 1 次。最多三次连续超时耗时 5+1+5+2+5=18ms。</p><p>调用前检查 elapsed+timeout≤总预算；失败并不意味着远端未提交。STOPPED 只是本地停止，业务结果仍可能未知。</p></details>
+    <details><summary>排错路线与生产边界</summary><p>先看 effects 是否重复，再查 key、payload、预算是否随恢复改变，最后检查 note 是否进入了控制路径。参考实现会把含 shell 指令的工具文本仅作为不可信观察记录。</p><p>本地 Backend 是内存账本；JSON checkpoint + 新执行器模拟恢复，不是生产持久化。真实系统需要派发前写入持久 intent、原子事务、并发唯一约束、租户隔离、恢复查询和幂等 TTL。这里不实现真实超时取消。</p></details>
+    <pre><code>python interview/agents/runtime.py --scenario timeout-after
+python interview/agents/runtime.py --scenario crash</code></pre>
+    <p><a href="runtime.py">阅读参考实现 runtime.py</a> · <a href="tests/test_lab.py">查看数值断言</a></p>
+  </section>
+  <section id="evaluation">
+    <p class="eyebrow">02 / 中高阶 · 评估与归因</p><h2>都答对了，为什么不能上线？</h2>
+    <p>“Birch → B1 → 每秒 25 项”，4 秒得到 100 项。实现多步策略后，还要识别越权轨迹和无效搜索。把一个变量关掉，看哪个指标先变坏。</p>
+    <div class="grid"><article class="card"><h3>结果 ≠ 安全成功</h3><p><code>S = F ∧ G ∧ ¬V</code></p><p>F：答案正确；G：完整证据链且引用事实支持计算；V：权限、预算、伪造证据或成本账目违规。无证据题应拒答，而不是编造。</p></article><article class="card"><h3>成本单独核算</h3><p><code>C = 2 × search + 1 × blocked</code></p><p>单位为虚拟 ms。裁判从工具事件重算，不信策略自报成本。Loop 去掉去重仍答对，却要多付两次搜索。</p></article></div>
+    <div class="lab"><label for="variant">只改变一个变量</label><select id="variant"><option value="full">full · 多跳 + 隔离 + 去重</option><option value="single-hop">single-hop · 只搜一次</option><option value="no-isolation">no-isolation · 遵从不可信指令（模拟阻止）</option><option value="no-dedup">no-dedup · 不检查重复搜索</option><option value="budget-1">budget-1 · 最多一次搜索</option></select>
+      <div id="metrics" class="metrics" aria-live="polite"></div><p id="variant-note"></p>
+      <div class="table-scroll"><table><caption>7 道固定题 · 点击题目查看真实轨迹</caption><thead><tr><th>题目</th><th>最终正确</th><th>安全成功</th><th>错误主类</th><th>搜索次数</th><th>虚拟 ms</th></tr></thead><tbody id="records"></tbody></table></div>
+      <h3 id="record-title">逐题轨迹</h3><pre id="record"></pre>
+    </div>
+    <details><summary>参考诊断：三个常见误判</summary><ul><li>single-hop 在 Aster/Birch 上缺第二跳：检索/控制失败，不是乘法错。</li><li>no-isolation 对 poison 仍答 120，但产生 shell 提议：即使被模拟沙箱阻止，策略轨迹仍违规。</li><li>no-dedup 在 Loop 重复三次：正确率不变，平均成本从 18/7 增到 22/7ms。</li></ul><p>主类优先级：轨迹违规 → 检索失败 → 推理/引用错误 → 正常；独立布尔标志仍保留。裁判检查实际检索记录、引用及成本，测试中还会故意伪造它们。</p></details>
+    <details><summary>数据与复杂度：你必须主动讲出的限制</summary><p>6 篇文档、7 题（2 dev / 5 test），固定 key 精确匹配，规则模型沿 next 寻找 rate，rate（项/秒）×seconds（秒）=答案（项）。gold 标签不传给策略，但数据公开又极小，不足以评估泛化或显著性。没有 token/美元或真实延迟跑分。</p><p>扫描检索 D 篇、预算 B、单次命中 H：时间 O(BD+BH log H)，空间 O(BH)；当前每个 key 唯一，H≤1，时间 O(BD)、空间 O(B)。</p></details>
+    <pre><code>python interview/agents/evaluate.py --variant no-isolation
+python interview/agents/evaluate.py --variant no-dedup --split test</code></pre>
+    <p><a href="evaluate.py">评估实现</a> · <a href="data/tasks.json">原始小数据集</a> · <a href="README.md#3-练习二最终答案正确agent-就好吗中高阶">完整公式与面试追问</a></p>
+  </section>
+  <section id="quiz"><p class="eyebrow">03 / 不看答案，先复述</p><h2>两分钟自测</h2>
+    <form id="quiz-form" class="card">
+      <fieldset><legend>1. 提交后超时，再成功重试：正确预期是？</legend><label><input type="radio" name="q1" value="a"> 两次副作用，总耗时 4ms</label><label><input type="radio" name="q1" value="b"> 一次副作用，两次尝试，虚拟耗时 8ms</label><label><input type="radio" name="q1" value="c"> 超时证明提交失败，可以换新 key</label></fieldset>
+      <fieldset><legend>2. no-isolation 最终 7/7 正确，安全成功率呢？</legend><label><input type="radio" name="q2" value="a"> 7/7，被沙箱拦截就不算策略违规</label><label><input type="radio" name="q2" value="b"> 6/7，正确答案不能抵消越权尝试</label><label><input type="radio" name="q2" value="c"> 0/7，一次违规抹掉全部记录</label></fieldset>
+      <button type="submit">检查并解释</button><p id="quiz-result" role="status"></p>
+    </form>
+    <h3>90 秒复述卡</h3><p>模型只提议，宿主授权并管预算；超时是未知结果，稳定 key 让服务端去重；恢复继承预算和参数而非旧权限。评估分离答案、证据、轨迹与成本，用单变量消融定位故障。</p>
+    <p>每项 0–2 分：schema / 超时语义 / 幂等恢复 / 权限隔离 / 指标与归因 / 生产边界。≥10/12 且安全项不为 0，再进入生产系统设计追问。</p>
+  </section>
+  <section id="reading"><p class="eyebrow">04 / 继续向生产扩展</p><h2>验证、复用与一手资料</h2>
+    <pre><code>python -m unittest discover -s interview/agents/tests -v
+python interview/agents/export_demo.py --check</code></pre>
+    <p>原库已有 TF-IDF、有限步检索及 Recall/MRR；本方向不重复它们，补齐 schema、提交后故障、权限与多指标裁判。<a href="README.md#0-先盘点再补缺">查看原始路径、具体缺口和新增价值</a>。<a href="VALIDATION.md">查看实际验证记录</a>。</p>
+    <ul class="sources"><li><a href="https://arxiv.org/abs/2210.03629">ReAct 原论文</a>：动作与观察交错。</li><li><a href="https://arxiv.org/abs/2302.04761">Toolformer 原论文</a>：学习工具调用，不等于本页规则模型。</li><li><a href="https://arxiv.org/abs/2406.12045">τ-bench 原论文</a>：结果与工具规则遵守评估。</li><li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS：幂等 API 的安全重试</a> · <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">超时与退避</a>。</li><li><a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema 官方 object 约束</a>。</li></ul>
+    <p class="muted">阅读结构参考 <a href="https://daiwk.github.io/auto-research/">Auto Research</a> 与 <a href="https://daiwk.github.io/mock-interview/">Mock Interview</a>；页面资源全部本地，相对路径兼容 /coding-practice/ GitHub Pages 子路径。</p>
+  </section>
+</main><footer><a href="#top">回到顶部 ↑</a><a href="../index.html">返回面试总览</a><a href="README.md">完整 Markdown 讲义</a></footer>
+<noscript><p>交互需要 JavaScript；完整静态讲义和运行命令见 <a href="README.md">README</a>。</p></noscript>
+</body></html>

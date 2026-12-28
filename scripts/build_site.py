@@ -1,0 +1,100 @@
+"""Build an allowlisted static site. Never copy the repository wholesale.
+
+Source paths are explicit in site-manifest.json. Output is fixed at _site/;
+existing output is refused (use a fresh checkout or clean it deliberately).
+"""
+import hashlib
+import html
+import json
+from pathlib import Path
+import re
+from urllib.parse import unquote, urlsplit, urlunsplit
+
+import markdown
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "_site"
+VIEW_EXT = {".md", ".py", ".sh", ".json", ".jsonl", ".toml", ".txt"}
+FORBIDDEN = re.compile(r"/(?:home|opt|mnt|root|Users|tmp)/|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{24,}")
+
+
+def slug(text, separator):
+    # GitHub-like CJK anchors used by the existing Chinese Markdown links.
+    return re.sub(r"\s", separator, re.sub(r"[^\w\-\s]", "", text.lower())).strip(separator)
+
+
+def href_for_view(url):
+    parsed = urlsplit(url)
+    if parsed.scheme or parsed.netloc or not parsed.path:
+        return url
+    path = unquote(parsed.path)
+    if Path(path).suffix in VIEW_EXT:
+        path += ".html"
+    return urlunsplit(("", "", path, parsed.query, parsed.fragment))
+
+
+def rewrite(text):
+    def attr(m):
+        return m[1] + m[2] + html.escape(href_for_view(html.unescape(m[3])), quote=True) + m[2]
+    return re.sub(r"(\bhref\s*=\s*)([\"'])(.*?)(?:\2)", attr, text)
+
+
+def source_path(rel):
+    # Absolute manifest entries could otherwise make OUT / rel overwrite a source.
+    assert isinstance(rel, str), "manifest path must be a string"
+    path = Path(rel)
+    assert not path.is_absolute() and '..' not in path.parts and '\\' not in rel, rel
+    assert rel == path.as_posix() and not any(part.startswith('.') for part in path.parts), rel
+    source = ROOT / path
+    assert not source.is_symlink() and source.is_file() and source.resolve().is_relative_to(ROOT), rel
+    return source
+
+
+def wrapper(rel, body, raw):
+    depth = len(Path(rel).parts) - 1
+    prefix = "../" * depth
+    title = html.escape(rel)
+    raw_url = html.escape(Path(raw).name)
+    return f'''<!doctype html>
+<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}interview/assets/site.css"></head><body><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}interview/index.html">cp_ / Coding Practice</a><a href="{prefix}interview/index.html#library">全部练习</a><a href="{prefix}interview/index.html#paths">岗位路线</a><a href="{raw_url}" download>下载原始文件</a></nav><main class="doc-page"><p class="breadcrumb">已审核学习资源 / {title}</p>{body}<footer><a href="{prefix}interview/index.html">返回学习工作台</a> · 文件为教学资料；下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
+
+
+def build():
+    manifest = json.loads((ROOT / "site-manifest.json").read_text())
+    files = manifest["files"]
+    assert len(files) == len(set(files)), "duplicate manifest entry"
+    assert OUT.resolve() == ROOT / "_site" and not OUT.is_symlink()
+    assert not OUT.exists(), "_site already exists; inspect and remove this build directory deliberately before rebuilding"
+    reviewed = {}
+    for rel in files:
+        p = source_path(rel)
+        assert p.suffix in VIEW_EXT | {".html", ".css", ".js", ".cjs"}, rel
+        text = p.read_text(encoding="utf-8")
+        assert not FORBIDDEN.search(text), f"private path or possible credential in {rel}"
+        reviewed[rel] = text
+    OUT.mkdir()
+    hashes = {}
+    for rel, text in reviewed.items():
+        target = OUT / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.suffix == '.html':
+            text = rewrite(text).replace('<html lang="zh-CN"', '<html lang="zh-CN" data-built="true"')
+        target.write_text(text, encoding="utf-8")
+        hashes[rel] = hashlib.sha256(target.read_bytes()).hexdigest()
+        if target.suffix == '.md':
+            body = markdown.markdown(text, extensions=['fenced_code','tables','toc','sane_lists'], extension_configs={'toc':{'slugify':slug}})
+            viewer = wrapper(rel, rewrite(body), rel)
+        elif target.suffix in VIEW_EXT:
+            viewer = wrapper(rel, f'<h1>{html.escape(Path(rel).name)}</h1><pre><code>{html.escape(text)}</code></pre>', rel)
+        else:
+            continue
+        page = Path(str(target)+'.html')
+        page.write_text(viewer, encoding="utf-8")
+        hashes[rel+'.html'] = hashlib.sha256(page.read_bytes()).hexdigest()
+    (OUT / '.nojekyll').write_text('')
+    (OUT / 'asset-manifest.json').write_text(json.dumps({'source_count':len(files),'sha256':hashes},ensure_ascii=False,indent=2)+'\n')
+    print(f'PASS built {len(files)} allowlisted sources, {len(hashes)} assets in _site/')
+
+
+if __name__ == '__main__':
+    build()

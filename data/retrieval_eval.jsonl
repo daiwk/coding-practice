@@ -1,0 +1,8 @@
+{"query":"缓存后的因果注意力掩码如何处理未来位置？","relevant":["attention"]}
+{"query":"RoPE 旋转位置编码是否保持向量范数？","relevant":["rope"]}
+{"query":"DDP 的全局 batch 如何计算？","relevant":["ddp"]}
+{"query":"FSDP 模型状态下界和实际显存峰值有什么差异？","relevant":["fsdp"]}
+{"query":"LoRA 微调的 prompt 和 padding 标签如何设置？","relevant":["lora"]}
+{"query":"DPO 的 chosen 和 rejected 为什么需要固定 reference？","relevant":["dpo"]}
+{"query":"GRPO 奖励零方差时优势是多少？","relevant":["grpo"]}
+{"query":"KV cache 保存哪些键和值？","relevant":["kv"]}
