@@ -2,8 +2,23 @@
 import json
 from pathlib import Path
 import unittest
+from html.parser import HTMLParser
+import html
+import re
 
-from build_site import FORBIDDEN, ROOT, VIEW_EXT, href_for_view, rewrite, slug, source_path
+import markdown
+
+from build_site import FORBIDDEN, ROOT, VIEW_EXT, href_for_view, rewrite, slug, source_path, run_panel
+from example_catalog import EXAMPLES, profile_for
+from site_syntax import highlight_blocks, source_code, stylesheet, tokens
+
+
+class Text(HTMLParser):
+    def __init__(self, value):
+        super().__init__()
+        self.text = ''
+        self.feed(value)
+    def handle_data(self, value): self.text += value
 
 
 class BuildTests(unittest.TestCase):
@@ -41,6 +56,75 @@ class BuildTests(unittest.TestCase):
 
     def test_cjk_slug(self):
         self.assertEqual(slug('3. 练习二：最终答案正确，Agent 就好吗？（中高阶）','-'),'3-练习二最终答案正确agent-就好吗中高阶')
+
+    def test_highlight_exact_roundtrip(self):
+        samples = [('python', '# 注释\n\tprint("<script>&\\n")\n\n'),
+                   ('bash', 'echo "$PWD" && test 1 -lt 2\n'), ('json', '{"x": [1, true]}\n'),
+                   ('toml', '[project]\nname = "中文"'), ('javascript', 'const x = "<&>";\n'),
+                   ('css', 'a {color: red}\n'), ('text', '<img src=x onerror=alert(1)>\t\n'),
+                   ('never-a-known-language', '<script>alert(1)</script>\n'), ('python', '')]
+        for language, value in samples:
+            with self.subTest(language=language, value=value):
+                rendered = '\n'.join(tokens(value, language))
+                self.assertEqual(Text(rendered).text, value)
+                self.assertNotIn('<script>', rendered)
+                if language not in ('text', 'never-a-known-language') and value:
+                    self.assertIn('<span class=', rendered)
+
+    def test_line_anchors_not_in_source_text(self):
+        value = 'import torch\n# 保留制表符\t\nlast'
+        rendered = source_code(value, 'python')
+        code = rendered.split('<code id="source-code">', 1)[1].split('</code>', 1)[0]
+        self.assertEqual(Text(code).text, value)
+        self.assertIn('id="L3" data-line="3"', code)
+        self.assertNotIn('>3<', code)
+
+    def test_markdown_fences_preserve_heading_and_code_attributes(self):
+        body = markdown.markdown('# 标题\n\n```python\nprint("<script>")\n```', extensions=['toc', 'fenced_code'],
+                                 extension_configs={'toc': {'slugify': slug}})
+        result = highlight_blocks(body)
+        self.assertIn('id="标题"', result)
+        self.assertIn('class="language-python"', result)
+        self.assertIn('class="nb"', result)
+        self.assertNotIn('<script>', result)
+        before = '<pre id="old-anchor"><code id="old-code" class="language-bash">echo &quot;&lt;&amp;&gt;&quot;\n</code></pre>'
+        after = highlight_blocks(before)
+        self.assertIn('id="old-anchor"', after)
+        self.assertIn('id="old-code"', after)
+        self.assertEqual(Text(before).text, Text(after).text)
+
+    def test_unknown_and_unmarked_not_guessed(self):
+        body = '<pre><code class="language-unregistered-test">&lt;b&gt; &amp;\n</code></pre>'
+        self.assertEqual(Text(highlight_blocks(body)).text, '<b> &\n')
+        self.assertNotIn('class="k"', highlight_blocks(body))
+        body = '<pre><code>import torch\n</code></pre>'
+        self.assertEqual(highlight_blocks(body), body)
+
+    def test_profiles_and_run_panel_are_specific(self):
+        self.assertEqual(profile_for('llm_lab/model.py'), 'attention')
+        self.assertEqual(profile_for('interview/post-training/losses.py'), 'post-losses')
+        self.assertEqual(profile_for('llm_lab/distributed.py'), 'train')
+        self.assertEqual(profile_for('configs/smoke.json'), 'train')
+        self.assertNotEqual(profile_for('llm_lab/retrieval.py'), profile_for('llm_lab/attention.py'))
+        for rel in json.loads((ROOT/'site-manifest.json').read_text())['files']:
+            if Path(rel).suffix in VIEW_EXT - {'.md'}:
+                self.assertIn(profile_for(rel), EXAMPLES)
+                self.assertIn('docs/RUNNING.md.html', run_panel(rel))
+        panel = run_panel('llm_lab/attention.py')
+        self.assertIn('python -m llm_lab.attention --device cpu', panel)
+        self.assertIn('../chapters/b01_attention/README.md.html', panel)
+
+    def test_syntax_palette_contrast(self):
+        def luminance(color):
+            rgb = [int(color[i:i+2], 16)/255 for i in (1, 3, 5)]
+            linear = [x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in rgb]
+            return sum(x*y for x, y in zip(linear, (.2126, .7152, .0722)))
+        background = luminance('#f0f0f0')
+        colors = re.findall(r'(?<!background-)color:\s*(#[0-9a-fA-F]{6})', stylesheet())
+        self.assertTrue(colors)
+        for color in colors:
+            foreground = luminance(color)
+            self.assertGreaterEqual((max(background, foreground)+.05)/(min(background, foreground)+.05), 4.5, color)
 
 
 if __name__=='__main__':

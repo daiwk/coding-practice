@@ -72,7 +72,7 @@ async function noOverflow(page) { ok(await page.evaluate(()=>document.documentEl
    await page.goto(base+'interview/systems/inference/index.html');const attention=await text(page,'attention-out');await page.selectOption('#page-size','1');ok(await text(page,'attention-out')===attention,'page-size invariant');await page.selectOption('#position','1');ok((await text(page,'attention-out')).includes('3.000000'),'causal position recomputes');await page.check('#release-b');await noOverflow(page);
    // Built Markdown and code readers, and raw downloads are actually served.
    await page.goto(base+'interview/foundations/ATTENTION.md.html');ok(await page.locator('h1').count()>0,'Markdown rendered');await noOverflow(page);
-   await page.goto(base+'interview/foundations/attention_lab.py.html');ok((await page.locator('pre').innerText()).includes('import torch'),'code viewer');await noOverflow(page);
+    await page.goto(base+'interview/foundations/attention_lab.py.html');ok((await page.locator('#source-code').innerText()).includes('import torch'),'code viewer');await noOverflow(page);
    ok((await page.request.get(base+'coding-practice-portable.zip')).status()===404,'archive not published');
    await context.close();
   }

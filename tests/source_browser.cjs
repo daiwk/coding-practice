@@ -1,0 +1,82 @@
+'use strict';
+// Reuse the private Playwright/Chromium environment; no browser dependency ships.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const base = process.env.SITE_URL || 'http://127.0.0.1:8000/coding-practice/';
+const root = path.resolve(__dirname, '..');
+let checks = 0;
+function ok(value, message) { assert.ok(value, message); checks++; }
+async function fits(page) { ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no page overflow: ' + page.url()); }
+
+(async () => {
+  const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:['--no-sandbox']});
+  const errors = [], bad = [];
+  try {
+    for (const width of [1440, 390, 320]) {
+      const context = await browser.newContext({viewport:{width, height:1000}, permissions:['clipboard-read', 'clipboard-write']});
+      const page = await context.newPage();
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('response', r => {if(r.status() >= 400 && !r.url().endsWith('/favicon.ico')) bad.push(r.url());});
+      await page.goto(base + 'llm_lab/attention.py.html');
+      await fits(page);
+      ok(await page.locator('#run-example').isVisible(), 'visible local run panel');
+      ok((await page.locator('#run-example').innerText()).includes('python -m llm_lab.attention --device cpu'), 'real module CLI');
+      ok(await page.locator('#source-code .kn').count() > 0, 'Python imports tokenized');
+      const colors = await page.locator('#source-code').evaluate(code => [...new Set([...code.querySelectorAll('span[class]:not(.source-line)')].map(e=>getComputedStyle(e).color))]);
+      ok(colors.length >= 4, 'multiple computed token colors, not merely markup');
+      const original = fs.readFileSync(path.join(root, 'llm_lab/attention.py'), 'utf8');
+      ok(await page.locator('#source-code').textContent() === original, 'source preserves exact whitespace, escaping and final LF');
+      ok((await (await page.request.get(base+'llm_lab/attention.py')).text()) === original, 'download is exact source');
+      await page.locator('[data-copy="source-code"]').click();
+      ok(await page.evaluate(()=>navigator.clipboard.readText()) === original, 'actual clipboard contains only original source');
+      ok((await page.locator('[role=status]').innerText()).includes('已复制'), 'copy success announced');
+      await page.goto(base+'llm_lab/attention.py.html#L34');
+      ok(await page.locator('#L34').evaluate(e=>e.matches(':target')), 'line deep link');
+      await page.locator('#run-example details summary').click();
+      ok((await page.locator('#run-example details').innerText()).includes('git clone https://github.com/daiwk/coding-practice.git'), 'clone instructions available');
+      ok((await page.locator('#run-example details').innerText()).includes('torch==2.5.1'), 'pinned CPU install');
+      if(process.env.SCREENSHOT_DIR) {
+        fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+        await page.goto(base+'llm_lab/attention.py.html');
+        await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR, `attention-${width}.png`)});
+        await page.locator('#source-code').scrollIntoViewIfNeeded();
+        await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR, `attention-code-${width}.png`)});
+      }
+      await page.locator('#run-example a').filter({hasText:'对应讲义'}).click();
+      ok(page.url().includes('/chapters/b01_attention/README.md.html'), 'chapter jump retains Pages prefix');
+      await page.goto(base+'docs/RUNNING.md.html');
+      ok(await page.locator('code.language-bash .nb, code.language-bash .k').count() > 0, 'Markdown shell fences tokenized');
+      ok((await page.locator('h1').innerText()).includes('克隆'), 'rendered guide');
+      await fits(page);
+      const first = page.locator('pre code').first();
+      const command = await first.textContent();
+      await page.locator('[data-copy="'+await first.getAttribute('id')+'"]').click();
+      ok(await page.evaluate(()=>navigator.clipboard.readText()) === command, 'Markdown clipboard excludes HTML');
+      if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`markdown-${width}.png`)});
+      for(const [file, marker] of [['scripts/setup.sh','.nb'],['configs/smoke.json','.nt'],['pyproject.toml','[class^="s"]'],['interview/agents/app.js','[class^="k"]']]) {
+        await page.goto(base+file+'.html');
+        ok(await page.locator('#source-code '+marker).count()>0,'source language tokens: '+file);
+        ok(await page.locator('#source-code').textContent()===fs.readFileSync(path.join(root,file),'utf8'),'exact source: '+file);
+        await fits(page);
+      }
+      await context.close();
+    }
+    const nojs = await browser.newContext({javaScriptEnabled:false});
+    const p = await nojs.newPage(); await p.goto(base+'llm_lab/attention.py.html');
+    ok(await p.locator('#source-code .kn').count()>0,'highlighting works without JS');
+    ok(await p.locator('#run-example').isVisible(),'guide works without JS');
+    await nojs.close();
+    const fixture = execFileSync(process.env.SITE_PYTHON || 'python', ['-c',
+      'import sys; sys.path.insert(0,"scripts"); from site_syntax import highlight_blocks; print(highlight_blocks(\'<pre><code class="language-unknown-example">&lt;script&gt;window.injected=true&lt;/script&gt; &amp;\\n</code></pre>\'))'], {cwd:root,encoding:'utf8'});
+    const escaped = await browser.newPage(); await escaped.setContent(fixture);
+    ok(await escaped.locator('pre code').textContent()==='<script>window.injected=true</script> &\n','unknown text preserved in actual DOM');
+    ok(await escaped.locator('script').count()===0 && await escaped.evaluate(()=>window.injected)!==true,'unknown language cannot inject HTML');
+    await escaped.close();
+    ok(errors.length===0, 'no JS errors: '+errors.join(';'));
+    ok(bad.length===0, 'no broken local assets: '+bad.join(';'));
+    console.log(`PASS ${checks} source/Markdown Chromium assertions: 1440/390/320, colors, exact clipboard/download, anchors, subpath links, no-JS and escaping`);
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exit(1);});

@@ -11,6 +11,8 @@ import re
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 import markdown
+from example_catalog import EXAMPLES, SETUP, profile_for
+from site_syntax import LANGUAGES, highlight_blocks, source_code, stylesheet
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
@@ -56,7 +58,20 @@ def wrapper(rel, body, raw):
     title = html.escape(rel)
     raw_url = html.escape(Path(raw).name)
     return f'''<!doctype html>
-<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}interview/assets/site.css"></head><body><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}interview/index.html">cp_ / Coding Practice</a><a href="{prefix}interview/index.html#library">全部练习</a><a href="{prefix}interview/index.html#paths">岗位路线</a><a href="{raw_url}" download>下载原始文件</a></nav><main class="doc-page"><p class="breadcrumb">已审核学习资源 / {title}</p>{body}<footer><a href="{prefix}interview/index.html">返回学习工作台</a> · 文件为教学资料；下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
+<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}interview/assets/site.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}interview/assets/code-reader.js"></script></head><body><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}interview/index.html">cp_ / Coding Practice</a><a href="{prefix}interview/index.html#library">全部练习</a><a href="{prefix}interview/GUIDE.md.html">入门指南</a><a href="{prefix}docs/RUNNING.md.html">从克隆到运行</a><a href="{raw_url}" download>下载原始文件</a></nav><main class="doc-page"><p class="breadcrumb">已审核学习资源 / {title}</p>{body}<footer><a href="{prefix}interview/index.html">返回学习工作台</a> · 文件为教学资料；下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
+
+
+def run_panel(rel):
+    prefix = '../' * (len(Path(rel).parts) - 1)
+    item = EXAMPLES[profile_for(rel)]
+    dependency = {'torch': '先完成 CPU torch 安装', 'stdlib': '本例只需 Python 标准库，可跳过 torch 安装',
+                  'site': '本例需站点依赖，不需要 torch', 'node': '本例需 Node ≥18，不需要 torch'}[item['dependency']]
+    command = html.escape('\n'.join(item['commands']))
+    return f'''<section class="run-example" id="run-example" aria-labelledby="run-title"><h2 id="run-title">在本地运行：{html.escape(item['title'])}</h2>
+<p><strong>在 git clone 后的仓库根目录执行，不是在网页中运行。</strong>{dependency}。这是源码 / 输入文件；函数库由下列真实入口调用。</p>
+<details><summary>首次使用？展开从 git clone 到 CPU 环境的完整步骤</summary><pre><code class="language-bash">{html.escape(SETUP)}</code></pre></details>
+<pre><code class="language-bash">{command}</code></pre><p><strong>结果判据：</strong>{html.escape(item['expected'])}</p><p>{html.escape(item['note'])}</p>
+<p><a href="{prefix}docs/RUNNING.md.html">完整安装 / 排错 / 可选 GPU 前提</a> · <a href="{prefix}{item['doc']}.html">对应讲义</a> · <a href="#source-code">跳到源码</a></p></section>'''
 
 
 def build():
@@ -83,14 +98,20 @@ def build():
         hashes[rel] = hashlib.sha256(target.read_bytes()).hexdigest()
         if target.suffix == '.md':
             body = markdown.markdown(text, extensions=['fenced_code','tables','toc','sane_lists'], extension_configs={'toc':{'slugify':slug}})
-            viewer = wrapper(rel, rewrite(body), rel)
-        elif target.suffix in VIEW_EXT:
-            viewer = wrapper(rel, f'<h1>{html.escape(Path(rel).name)}</h1><pre><code>{html.escape(text)}</code></pre>', rel)
+            viewer = wrapper(rel, highlight_blocks(rewrite(body)), rel)
+        elif target.suffix in VIEW_EXT | {'.js', '.cjs', '.css'}:
+            body = f'<h1>{html.escape(Path(rel).name)}</h1>' + run_panel(rel) + source_code(text, LANGUAGES.get(target.suffix, 'text'))
+            viewer = wrapper(rel, highlight_blocks(body), rel)
         else:
             continue
         page = Path(str(target)+'.html')
         page.write_text(viewer, encoding="utf-8")
         hashes[rel+'.html'] = hashlib.sha256(page.read_bytes()).hexdigest()
+    css_rel = 'interview/assets/syntax.css'
+    css = OUT / css_rel
+    assert css_rel not in hashes, 'syntax.css is a generated asset'
+    css.write_text(stylesheet())
+    hashes[css_rel] = hashlib.sha256(css.read_bytes()).hexdigest()
     (OUT / '.nojekyll').write_text('')
     (OUT / 'asset-manifest.json').write_text(json.dumps({'source_count':len(files),'sha256':hashes},ensure_ascii=False,indent=2)+'\n')
     print(f'PASS built {len(files)} allowlisted sources, {len(hashes)} assets in _site/')
