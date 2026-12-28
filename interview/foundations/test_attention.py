@@ -10,15 +10,22 @@ from interview.foundations.attention_lab import (
 
 
 class AttentionContracts(unittest.TestCase):
+    """稳定softmax、GQA、RoPE及cache边界的CPU数值契约；每例独立重建数据。"""
     def setUp(self):
+        """固定种子17和单线程，避免随机反例及小矩阵舍入随运行变化。"""
         torch.manual_seed(17)
         torch.set_num_threads(1)
 
     def tensors(self, heads=4, kv_heads=2, length=5):
+        """返回三Tensor列表：Q=[2,heads,length,8]，K/V=[2,kv_heads,length,8]。
+
+        均CPU float64、requires_grad=True；参数分别控制Q头数、KV头数和序列长。
+        """
         return [torch.randn(2, h, length, 8, dtype=torch.float64, requires_grad=True)
                 for h in (heads, kv_heads, kv_heads)]
 
     def test_stability_and_empty_row_gradient(self):
+        # 2×2大分数验证稳定概率、空行0梯度，并确认直接exp确实产生NaN。
         scores = torch.tensor([[10000., 10001.], [3., 4.]], dtype=torch.float64, requires_grad=True)
         mask = torch.tensor([[True, True], [False, False]])
         probs = stable_masked_softmax(scores, mask)
@@ -31,11 +38,13 @@ class AttentionContracts(unittest.TestCase):
         self.assertTrue(torch.isnan(naive[0]).all())  # 证明反例会失败，不只测试修复后的路径。
 
     def test_constant_shift_does_not_change_probabilities(self):
+        # 对[2,3]部分遮挡分数加10000，概率仍逐项相同。
         s = torch.randn(2, 3, dtype=torch.float64)
         mask = torch.tensor([[True, False, True], [True, True, True]])
         torch.testing.assert_close(stable_masked_softmax(s, mask), stable_masked_softmax(s+10000, mask))
 
     def test_sdpa_outputs_and_qkv_gradients_for_mha_gqa_mqa(self):
+        # KV头4/2/1分别比较SDPA输出与三组导数，另检查空query和不可见key零梯度。
         for kv_heads in (4, 2, 1):
             with self.subTest(kv_heads=kv_heads):
                 q, k, v = self.tensors(kv_heads=kv_heads)
@@ -56,6 +65,7 @@ class AttentionContracts(unittest.TestCase):
                     torch.testing.assert_close(g[..., -1, :], torch.zeros_like(g[..., -1, :]), atol=0, rtol=0)
 
     def test_low_precision_large_logits_are_finite(self):
+        # FP16的Q/K填200会让原精度点积溢出；手算路径先升FP32后须有限且回FP16。
         q = torch.full((1, 2, 3, 8), 200., dtype=torch.float16)
         k = torch.full((1, 1, 3, 8), 200., dtype=torch.float16)
         v = torch.randn(1, 1, 3, 8, dtype=torch.float16)
@@ -64,6 +74,7 @@ class AttentionContracts(unittest.TestCase):
         self.assertTrue(torch.isfinite(result).all())
 
     def test_absolute_offset_mask_and_negative_control(self):
+        # 缓存3后两个query须读4/5键、均值1.5/2；SDPA左上因果对齐是负对照。
         self.assertEqual(visible_mask(2, 5, 3).int().tolist(), [[1,1,1,1,0], [1,1,1,1,1]])
         wrong = torch.ones(2, 5, dtype=torch.bool).tril()
         self.assertEqual(wrong.sum(-1).tolist(), [1, 2])
@@ -76,6 +87,7 @@ class AttentionContracts(unittest.TestCase):
         self.assertGreater((correct-upper_left).abs().max().item(), 1)
 
     def test_future_kv_changes_do_not_affect_past(self):
+        # 同时扰动最后K/V，前四位置输出须逐位完全不变，查未来信息泄漏。
         q, k, v = self.tensors()
         before = attention(q, k, v, visible_mask(5, 5))
         kc, vc = k.detach().clone(), v.detach().clone()
@@ -84,6 +96,7 @@ class AttentionContracts(unittest.TestCase):
         torch.testing.assert_close(before[..., :-1, :], after[..., :-1, :], atol=0, rtol=0)
 
     def test_rope_matches_complex_reference_and_relative_identity(self):
+        # 用非等长B/H/T轴[2,4,5,8]验证复数RoPE、逐头保长和整体位置平移。
         x = torch.randn(2, 4, 5, 8, dtype=torch.float64)
         positions = torch.arange(13, 18)
         xc = torch.view_as_complex(x.reshape(2, 4, 5, 4, 2))
@@ -97,6 +110,7 @@ class AttentionContracts(unittest.TestCase):
         torch.testing.assert_close(dot, shifted, atol=1e-11, rtol=1e-10)
 
     def test_multiple_chunk_patterns_and_compact_cache(self):
+        # 四种5token分块方式、两后端均等于整段；旧cache不原地变化且保留Hkv=2。
         q, k, v = self.tensors()
         full, _ = cached_chunk(q, k, v)
         for backend in ("manual", "sdpa"):
@@ -114,6 +128,7 @@ class AttentionContracts(unittest.TestCase):
                 self.assertEqual(tuple(cache[0].shape), (2, 2, 5, 8))
 
     def test_rope_reset_on_cached_suffix_is_detected(self):
+        # 故意让后两位置从0重新旋转，验证与正确3+2缓存输出产生可检测差异。
         q, k, v = self.tensors()
         full, _ = cached_chunk(q, k, v)
         _, cache = cached_chunk(q[...,:3,:], k[...,:3,:], v[...,:3,:])
@@ -123,7 +138,8 @@ class AttentionContracts(unittest.TestCase):
         self.assertGreater((wrong-full[...,3:,:]).abs().max().item(), 1e-3)
 
     def test_original_tinylm_keeps_chunk_contract(self):
-        # 复用原工程，不修改其模型。此项要求先 cherry-pick 恢复基线。
+        # 复验真实TinyLM的手写/SDPA两路径，缓存3后续2的logits等于整段后缀。
+        # 直接调用工程模型路径，验证教材算子以外的真实缓存实现。
         from llm_lab.model import ModelConfig, TinyLM
         tokens = torch.tensor([[3,5,7,9,11]])
         for backend in ("manual", "sdpa"):
@@ -135,6 +151,7 @@ class AttentionContracts(unittest.TestCase):
             torch.testing.assert_close(out, full[:,3:], atol=1e-10, rtol=1e-9)
 
     def test_invalid_contracts(self):
+        # 拒绝不整除头数、非bool mask、NaN、奇头宽及零查询长度。
         q, k, v = self.tensors(heads=3)
         with self.assertRaises(ValueError): attention(q, k, v, visible_mask(5,5))
         with self.assertRaises(ValueError): stable_masked_softmax(torch.zeros(2), torch.ones(2))

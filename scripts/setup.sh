@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# 输入为可选 auto/cpu/cuda/reuse；失败立即退出。所有相对目录先切到仓库根再解释。
+# 会创建/更新 VENV_DIR、联网安装包，并将环境报告写到 ENVIRONMENT_REPORT；
+# reuse 仅不改装 torch，后面的构建依赖与 editable 安装仍会发生，不是只读检查。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,6 +27,7 @@ raise SystemExit(0 if (2, 5) <= version < (3, 0) else 1)
 PY
 then has_torch=true; fi
 if [ "$mode" = auto ]; then
+  # 此处只选安装方案；发现 nvidia-smi 不等于已证明 torch 能用 GPU，安装后再检查。
   if "$has_torch"; then
     mode=reuse
   elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
@@ -36,6 +40,7 @@ if [ "$mode" = reuse ]; then
   if ! "$has_torch"; then
     echo "当前解释器没有兼容PyTorch，请选择cpu或cuda安装模式" >&2; exit 2
   fi
+  # 继承 base_python 的 site-packages 才能复用已验证 torch；不是复制它的 wheel。
   "$base_python" -m venv --system-site-packages "$venv_dir"
 else
   # 默认构建覆盖 Python 3.10–3.12；更新Python/GPU时可显式指定版本和wheel仓库。

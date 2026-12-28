@@ -20,7 +20,16 @@ losses = import_module("interview.post-training.losses")
 
 
 def sft_case():
-    """非均匀预测检出漏 shift；不等长回答检出错误分母。"""
+    """无参构造两条回答，区分移位错误、token均值和回答均值。
+
+    手工 double logits [2,5,2] 的3个目标 NLL 为1、1、3，标签 long [2,5]
+    用-100屏蔽 prompt/pad。再对 Q:/a、X:/ab 两对字符串运行真实 TinyLM
+    前向及一步 SGD，检查 prompt embedding 也接收回答的上下文梯度。
+    返回 dict：counts=[2,1]、token_mean_nll=5/3、sequence_mean_nll=2、
+    wrong_unshifted_nll、含换行的 tiny_lm_counts_including_newline=[2,3]、
+    prompt_embedding_gradient_norm 和一步下降的 bool。标量均转为 Python
+    数值，NLL单位 nat/token；仅更新本地小模型、消耗随机数，不打印或写文件。
+    """
     # [B=2,L=5,V=2]。两条回答的有效目标数分别为 2、1；prompt/pad=-100。
     labels = torch.tensor([[-100, -100, 1, 0, -100], [-100, 1, -100, -100, -100]])
     logits = torch.zeros(2, 5, 2, dtype=torch.float64)
@@ -31,6 +40,8 @@ def sft_case():
     sums, counts = losses.completion_scores(logits, labels)
     loss = losses.sft_loss(logits, labels)
     gradient = torch.autograd.grad(loss, logits)[0]
+    # labels[:,1:] 为 [2,4]，对应 gradient[:,:-1] 的4个预测位置；
+    # 不能用未移位 mask 去筛梯度，否则会把第一个回答词的监督错算成 prompt。
     active = labels[:, 1:].ne(-100)
     assert counts.tolist() == [2, 1]
     assert torch.allclose(sums, torch.tensor([-2., -3.], dtype=torch.float64))
@@ -61,7 +72,14 @@ def sft_case():
 
 
 def lora_case():
-    """复用旧 LoRALinear；验证零初始化、冻结和合并，而非只打印参数公式。"""
+    """无参用 float32 输入 [3,8] 验证8→6线性层的 rank=2 LoRA。
+
+    A=[2,8]随机、B=[6,2]初始为0，初始增量为0，首步仅 B 有数据梯度；
+    一步 SGD 后比较支路与合并权重输出 [3,6]。另造双零初始化作为停学反例。
+    返回含 base_parameters=48、adapter_parameters=28、merge_max_error
+    和冻结/零梯度检查标志的 dict，误差为输出逐元素绝对差最大值。
+    只创建/更新局部层并消耗随机数，不打印、不保存 adapter。
+    """
     base = torch.nn.Linear(8, 6, bias=False)
     layer = LoRALinear(base, rank=2, alpha=4)
     x = torch.arange(24, dtype=torch.float32).reshape(3, 8) / 24
@@ -88,6 +106,14 @@ def lora_case():
 
 
 def dpo_case():
+    """无参比较同题三种互斥回答，顺序固定为 chosen、rejected、其他。
+
+    用 double [3] 的归一化概率 reference=[.4,.3,.3]、policy=[.3,.1,.6]，
+    前两项切成 [1] 序列分数送入 DPO。检查 chosen 自身概率下降，偏好损失
+    仍可下降，且参考分支无梯度。返回 relative_margin_nat、loss、initial_loss、
+    两种 chosen 概率及 reference_has_gradient 的字典，数值为 Python 标量。
+    仅反传局部叶张量、不做优化器更新或打印；偏好改善不等于生成质量提高。
+    """
     # 三种互斥回答的归一化概率，避免任意 logp 没有概率意义。
     ref = torch.tensor([.4, .3, .3], dtype=torch.float64, requires_grad=True)
     policy = torch.tensor([.3, .1, .6], dtype=torch.float64, requires_grad=True)
@@ -106,6 +132,12 @@ def generalized_advantage(rewards, values, terminated, gamma=1., lam=.95):
 
     真正终止要屏蔽 V[t+1]；采集窗口截断不是环境终止。这里不拼接多条轨迹，
     所以递推初值为零，只从窗口末端 bootstrap，不穿越到下一条不相关轨迹。
+
+    rewards 是有限浮点 [T]，values 为同设备有限浮点 [T+1]，terminated 是
+    bool [T]；True 表示这一步后环境真正结束。gamma/lam 在[0,1]，分别
+    控制回报折扣及跨步 TD 残差权重。返回与 rewards 同 dtype/device 的 [T]
+    优势，不保留输入梯度、不修改输入。例如末步 r=1、V=.6、V_next=.5，
+    gamma=1 时真终止优势=.4，采集截断优势=.9；坏形状/范围报 ValueError。
     """
     if (rewards.ndim != 1 or rewards.numel() == 0 or values.shape != (len(rewards)+1,)
             or terminated.shape != rewards.shape or terminated.dtype != torch.bool
@@ -118,13 +150,21 @@ def generalized_advantage(rewards, values, terminated, gamma=1., lam=.95):
         for t in reversed(range(len(rewards))):
             live = (~terminated[t]).to(rewards.dtype)
             delta = rewards[t] + gamma * live * values[t+1] - values[t]
+            # carry 是后一位置优势的0维张量；终止既屏蔽 bootstrap，也截断递推。
             carry = delta + gamma * lam * live * carry
             result[t] = carry
     return result
 
 
 def importance_expectation(target, behavior, outcome):
-    """枚举有限动作，精确展示 E_mu[(pi/mu)f]；不是对真实日志的因果结论。"""
+    """精确枚举 A 个动作的 E_behavior[(target/behavior)*outcome]。
+
+    三个入参均为同形状有限浮点 [A]；target/behavior 是非负、和为1的
+    概率，outcome 是每动作的结果（单位由调用者定义）。如正确动作概率
+    在行为策略中为.1、目标中为.3，重加权期望=.3而非朴素采样均值.1。
+    返回0维张量，未 detach；只对 behavior>0 的支持集求和，目标分布在
+    未采到的动作上有正概率时抛 ValueError。不是对真实点击日志的因果识别。
+    """
     for p in (target, behavior):
         if (p.ndim != 1 or p.shape != target.shape or (p < 0).any()
                 or not torch.isfinite(p).all() or not torch.isclose(p.sum(), p.new_tensor(1.))):
@@ -138,6 +178,15 @@ def importance_expectation(target, behavior, outcome):
 
 
 def ppo_case():
+    """无参固定4个动作，核对 PPO 裁剪符号、GAE终止及采样概率分母。
+
+    double new/old/优势均为 [4]；比率[1.5,.5,1.5,.5]配优势[1,1,-1,-1]，
+    预期 new logp 梯度为[0,-.125,.375,0]。另枚举二动作策略求精确 PG
+    梯度-.25，并比较一步终止/截断及两动作重要性采样修正。
+    返回 dict：梯度长4列表、越界/实际平台比例、PG导数、新旧/参考比率、
+    两种优势、朴素/修正奖励，均为 Python 数值。执行局部求导，不训练、
+    不写文件；固定分布枚举与真实语言 rollout 的统计误差不是一回事。
+    """
     old = torch.full((4,), math.log(.2), dtype=torch.float64, requires_grad=True)
     new = (old.detach() + torch.tensor([1.5, .5, 1.5, .5]).double().log()).requires_grad_()
     advantages = torch.tensor([1., 1., -1., -1.], dtype=torch.float64)
@@ -148,6 +197,7 @@ def ppo_case():
     z = torch.tensor(0., dtype=torch.float64, requires_grad=True)
     p = z.sigmoid()
     probabilities = torch.stack((p, 1-p))
+    # [2] 概率的采样权重停止梯度，只让梯度经过 logπ；否则会多算分布导数。
     pg_loss = -(probabilities.detach() * probabilities.log() * torch.tensor([1., 0.])).sum()
     exact = torch.autograd.grad(pg_loss, z)[0].item()
     assert math.isclose(exact, -.25)
@@ -164,6 +214,14 @@ def ppo_case():
 
 
 def grpo_case():
+    """无参用奖励 [[1,0],[1,1]] 展示组内归一化和两个不同长度分母。
+
+    优势 double [题=2,回答=2]；损失仅取第一题的 logp [1,2,3]，有效长度
+    分别1和3。ratio=1、无KL时回答等权损失0，token等权约.5；第二题的
+    全零优势另配偏移的 new，验证纯KL仍有非零梯度。
+    返回 advantages 的2×2列表、两种归约损失、valid_tokens=4和KL梯度
+    bool 的 dict。只对局部张量求导，不更新参数、不打印或写文件。
+    """
     rewards = torch.tensor([[1., 0.], [1., 1.]], dtype=torch.float64)
     advantages = losses.group_advantages(rewards)
     assert torch.equal(advantages[1], torch.zeros(2, dtype=torch.float64))
@@ -185,7 +243,15 @@ def grpo_case():
 
 
 def gspo_loss(new, old, advantages, mask, clip=.1):
-    """[B,T] logp → 每回答几何平均比率。只实现 GSPO 策略项，不含 KL/VA-SPO。"""
+    """把逐词新旧 logp 差聚合为每回答一个 GSPO 比率，再按优势符号裁剪。
+
+    new/old 为同形状有限浮点 [B,T]，B是回答数、T是补齐长度，值为同前缀
+    同采样词的 logp（nat）。advantages 是有限浮点 [B]，mask 是 bool
+    [B,T]，每行至少一格 True；clip∈(0,1)。old 和优势自动 detach。
+    返回 (0维 loss, ratio [B])，均保留 new 梯度；loss 对 B 条回答等权，
+    ratio=exp(有效 logp 差均值)，不是联合概率比 exp(差之和)。空回答、
+    坏形状/数值或溢出报 ValueError；只实现策略项，不含 KL/VA-SPO。
+    """
     if (new.ndim != 2 or min(new.shape) < 1 or old.shape != new.shape
             or mask.shape != new.shape or mask.dtype != torch.bool
             or advantages.shape != new.shape[:1] or (mask.sum(-1) == 0).any()
@@ -202,6 +268,13 @@ def gspo_loss(new, old, advantages, mask, clip=.1):
 
 
 def gspo_case():
+    """无参用一条4词回答，对照逐词裁剪与 GSPO 的目标和梯度。
+
+    double logp 为 [1,4]、mask全True、优势+1、比率[1.6,.8,.8,.8]。
+    返回 joint_ratio=.8192、geometric_ratio≈.951366、token_objective=.875、
+    sequence_objective≈.951366 和1×4序列logp梯度列表的 dict。逐词第1格
+    被裁平，GSPO每格仍有同系数梯度；仅局部求导，不训练、打印或保存。
+    """
     old = torch.full((1, 4), -2., dtype=torch.float64)
     new = (old + torch.tensor([[1.6, .8, .8, .8]], dtype=torch.float64).log()).requires_grad_()
     loss, ratio = gspo_loss(new, old, torch.ones(1), torch.ones_like(new, dtype=torch.bool))
@@ -216,7 +289,14 @@ def gspo_case():
 
 
 def selection_success(correct, high_error, n):
-    """三类独立候选：虚高分错误 > 正确 > 普通错。不是一般评分器定律。"""
+    """计算 n 次独立采样中正确候选覆盖率与最终被选正确的概率。
+
+    correct/high_error 是单次生成正确/虚高分错误的互斥概率，两者非负且
+    和<=1；n为正整数。评分器始终把虚高分错答排在正确解之上，再排普通错。
+    返回 {'coverage':float, 'selected_correct':float}，均无量纲、不采样。
+    选对要求“无虚高分错答且至少一条正确”，所以是两种全事件概率之差。
+    非法概率/n报 ValueError；不满足独立和固定排序假设时不能直接外推。
+    """
     if (not isinstance(n, int) or isinstance(n, bool) or n < 1
             or not math.isfinite(correct) or not math.isfinite(high_error)
             or not 0 <= correct <= 1 or not 0 <= high_error <= 1-correct):
@@ -226,7 +306,13 @@ def selection_success(correct, high_error, n):
 
 
 def verifier_precision(prevalence, true_positive_rate, false_positive_rate):
-    """FPR 的分母是实际错误，不是全部生成；输出放行率及放行后的真实正确率。"""
+    """从三个[0,1]有限概率算 (放行率 float, 放行精确率 float或None)。
+
+    prevalence 是生成结果真实正确占比；TPR 的分母为实际正确、FPR 的
+    分母为实际错误。正确占1%、TPR=1、FPR=.02时，放行率=.0298，
+    精确率=.01/.0298≈.33557。无人被放行时第二项为 None，不能填成0或1；
+    非法范围报 ValueError。只算期望，不模拟样本量或置信区间。
+    """
     if any(not math.isfinite(x) or not 0 <= x <= 1
            for x in (prevalence, true_positive_rate, false_positive_rate)):
         raise ValueError("三个输入均应是 [0,1] 内的概率")
@@ -236,6 +322,13 @@ def verifier_precision(prevalence, true_positive_rate, false_positive_rate):
 
 
 def reward_case():
+    """无参串联两分数 Bradley–Terry、稀有正确样本验证及 Best-of-N 审计。
+
+    double scores=[0,0]，第0个为 chosen，检查梯度[-.5,.5]及共同加100
+    不改损失。随后用正确率.01/误放率.02和三类候选正确率.4/虚高错.02。
+    返回 dict：BT损失/长2梯度列表、放行率/精确率、best_of_4/32 各含覆盖
+    与选对概率，以及 scope。只局部求导和精确算概率，不训练奖励头或打印。
+    """
     scores = torch.zeros(2, dtype=torch.float64, requires_grad=True)
     bt = F.softplus(-(scores[0]-scores[1]))
     gradient = torch.autograd.grad(bt, scores)[0]
@@ -256,6 +349,12 @@ def distillation_loss(student, teacher, mask, temperature=1., direction="forward
 
     forward=KL(teacher||student)，reverse=KL(student||teacher)。完整词表 KL 不等于
     一个采样 token 上的 logp 差；teacher detach，标签无 shift（已是同前缀下一词 logits）。
+
+    B是回答数、T是对应前缀数、V是共同词表大小，各维>0。两组 logits 均为
+    有限浮点；mask 为 bool [B,T]，全批至少一格有效，允许单行全False。
+    temperature 为有限正数；direction 只接受 forward/reverse。返回可对
+    student 反传的0维损失，等于有效 token 的 KL 均值乘温度平方，不是
+    batchmean 也不沿词表再平均；teacher/padding无梯度，坏输入报 ValueError。
     """
     if (student.ndim != 3 or min(student.shape) < 1 or teacher.shape != student.shape
             or mask.shape != student.shape[:2] or mask.dtype != torch.bool or not mask.any()
@@ -265,6 +364,7 @@ def distillation_loss(student, teacher, mask, temperature=1., direction="forward
         raise ValueError("需要同形状有限 logits、非空 bool mask、正温度及合法 KL 方向")
     s = (student / temperature).log_softmax(-1)
     t = (teacher.detach() / temperature).log_softmax(-1)
+    # 两个 logsoftmax 均为 [B,T,V]；乘概率后只沿 V 求和，得到 [B,T]。
     per_token = ((t.exp()*(t-s)).sum(-1) if direction == "forward"
                  else (s.exp()*(s-t)).sum(-1))
     # T² 是经典 logit 蒸馏的梯度尺度约定，不意味着原始 KL 也乘了 T²。
@@ -272,6 +372,13 @@ def distillation_loss(student, teacher, mask, temperature=1., direction="forward
 
 
 def distillation_case():
+    """无参比较教师 [3,1,0] 在温度1/2的软标签，检查KL与冻结边界。
+
+    teacher/student 为浮点 [1,2,3]，student全0，只监督第一个前缀，第二个
+    是 padding。返回 teacher_T1/T2 长3概率列表、T_squared_scaled_KL、
+    identical_logits_KL、padding_gradient=0和教师无梯度标志的 dict。
+    仅局部 backward，不更新模型或打印；词表3类不是3个时间位置。
+    """
     teacher = torch.tensor([[[3., 1., 0.], [0., 0., 0.]]], requires_grad=True)
     student = torch.zeros_like(teacher, requires_grad=True)
     mask = torch.tensor([[True, False]])
@@ -288,6 +395,14 @@ def distillation_case():
 
 
 def on_policy_case():
+    """无参用唯一正确路径的二分类表，分开检查前缀到达率与局部KL梯度。
+
+    目标词概率为学生p=.2、教师q=.8；局部 logits double [1,1,2]。
+    正向KL控制停止梯度的门 g=1-exp(-KL/.5)，混合分布决定下一词来源，
+    混合损失决定该前缀处如何更新，二者不能混为最终正确率。
+    返回 dict 含两种KL、门值、3种 logit 导数、学生/混合到第4位前缀的
+    概率及 scope。只做完整二分类解析求导，不实际抽轨迹、训练或打印。
+    """
     # 二分类、唯一正确路径的解析模拟，概率表替代真实师生 LLM。
     # 沿正确前缀的每一步都固定 p=.2,q=.8；不声称错误前缀上的概率也不变。
     z = torch.tensor(math.log(.2/.8), dtype=torch.float64, requires_grad=True)
@@ -317,6 +432,7 @@ CASES = {"sft": sft_case, "lora": lora_case, "dpo": dpo_case, "ppo": ppo_case,
 
 
 def main():
+    """读取必填 --case，设 torch 种子7和单线程，执行一例并打印 JSON；返回 None。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=CASES, required=True)
     args = parser.parse_args()

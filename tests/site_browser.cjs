@@ -1,7 +1,8 @@
-/* Run against the generated preview, never against a repository HTTP server.
-   PLAYWRIGHT_MODULE=<private-tools>/node_modules/playwright node tests/site_browser.cjs
-   By default requires real topic records. ALLOW_EMPTY_TOPICS=1 is only for a
-   shared-layer branch before catalogs arrive, and reports the coverage gap. */
+/* 对已生成预览站做真实 Chromium 验收，不要对仓库根开启 HTTP 服务。
+   PLAYWRIGHT_MODULE 指向站外安装的 Playwright，SITE_URL 为含项目子路径的根地址；
+   CHROMIUM_EXECUTABLE 可指定浏览器，SCREENSHOT_DIR 非空时额外写截图。
+   默认要求真实 topic 记录；ALLOW_EMPTY_TOPICS=1 只供尚未接入目录的分支排查。
+   测试会写各隔离浏览器 context 的剪贴板/localStorage，不执行 Python 示例。 */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,10 +10,14 @@ const path = require('node:path');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.SITE_URL || 'http://127.0.0.1:8000/coding-practice/';
 let checks = 0;
+/** value 为真才累计成功断言；失败抛错并由入口设进程退出码为 1。 */
 function ok(value,message) { assert.ok(value,message); checks++; }
+/** 读取指定页面 ID 的可见文本，返回 Promise<string>；元素缺失按 Playwright 超时报错。 */
 async function text(page,id) { return page.locator('#'+id).innerText(); }
+/** 以 CSS 像素比较整页宽度与视口（允许 1px 舍入）；代码框内部滚动不算整页溢出。 */
 async function fits(page) { ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),'no horizontal page overflow: '+page.url()); }
 
+// 异步验收入口：先读实际 topic-map 再逐项测桌面/手机；finally 始终关闭浏览器。
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE || undefined,args:['--no-sandbox']});
  const errors=[],badResources=[];
@@ -22,7 +27,8 @@ async function fits(page) { ok(await page.evaluate(()=>document.documentElement.
   await api.close();
   const records=map.topics;
   ok(records.length>0 || process.env.ALLOW_EMPTY_TOPICS==='1','topic coverage required; use ALLOW_EMPTY_TOPICS=1 only before integration');
-  for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
+   // 每种视口新建 context，避免完成记录与剪贴板权限相互污染；尺寸单位为 CSS px。
+   for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
    const context=await browser.newContext({viewport,permissions:['clipboard-read','clipboard-write']});
    const page=await context.newPage();
    page.on('pageerror',e=>errors.push(e.message));
@@ -48,7 +54,7 @@ async function fits(page) { ok(await page.evaluate(()=>document.documentElement.
    ok(await page.locator('#directory-status img').count()===0,'search cannot inject HTML');
    await page.click('#clear-directory');ok(await page.locator('[data-topic]:visible').count()===records.length,'clear recovers all records');
    if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`directory-${viewport.width}.png`),fullPage:true});}
-   // Verify every topic, including exact origin and line anchor, not a fixed fake count.
+    // 遍历真实记录而非写死数量：源码必须逐字符等于原始下载，包括完整 docstring。
    for (const row of records) {
     await page.goto(base+row.topic);
     ok((await page.locator('h1').innerText())===row.title,'original title: '+row.id);
@@ -71,7 +77,7 @@ async function fits(page) { ok(await page.evaluate(()=>document.documentElement.
     ok(await page.locator('#L'+row.line_start).evaluate(e=>e.matches(':target')),'focus deep link: '+row.id);
     await fits(page);
    }
-   // Old URL and complete legacy review functionality remain, without a second homepage course.
+    // 验证旧题号 URL 与复盘存储仍兼容；HTML 笔记必须以原始文字恢复而非执行标签。
    await page.goto(base+'interview/index.html');ok(await page.locator('#topic-search').count()===1,'old home URL is same directory');
    await page.locator('#legacy summary').click();ok(await page.locator('#legacy a[href*="practice.html?id=F1"]').isVisible(),'old exercise discoverable');
    await page.goto(base+'interview/practice.html?id=F1');ok((await page.locator('h1').innerText()).includes('GQA'),'old exercise URL');
@@ -85,7 +91,7 @@ async function fits(page) { ok(await page.evaluate(()=>document.documentElement.
    ok(await page.locator('#completed').isChecked(),'legacy completion persists');
    ok(await page.evaluate(()=>localStorage.getItem('another-app'))==='keep','unrelated storage untouched');
    await page.goto(base+'interview/practice.html?id=not-real');ok((await page.locator('h1').innerText()).includes('没有找到'),'invalid legacy ID graceful');
-   // Preserve real interactive numerical/state-machine regressions across all old routes.
+    // 跨旧路线触发真实交互，检查数值/状态反馈变化；这些不是 GPU 或生产性能验证。
    await page.goto(base+'interview/foundations/index.html');await page.check('#wrong-offset');ok(/错误|泄漏|偏移/.test(await text(page,'mask-result')),'cache negative control');await page.check('#empty-row');ok((await text(page,'softmax-result')).includes('0'),'masked row feedback');await fits(page);
    await page.goto(base+'interview/post-training/index.html');const before=await text(page,'dpo-output');await page.fill('#chosen','-12');ok(await text(page,'dpo-output')!==before,'DPO recomputes');await page.click('#tie');ok((await text(page,'grpo-output')).includes('0'),'GRPO tied rewards');await fits(page);
    await page.goto(base+'interview/agents/index.html');const event=await text(page,'event');await page.click('#next');ok(await text(page,'event')!==event,'Agent step replay');await page.selectOption('#variant','no-isolation');ok(/6\/7|85.7/.test(await text(page,'metrics')),'Agent safety metric');await fits(page);
@@ -101,7 +107,8 @@ async function fits(page) { ok(await page.evaluate(()=>document.documentElement.
   const runnable=records.find(r=>r.kind!=='reading');
   if(runnable){await np.goto(base+runnable.topic);ok(await np.locator('#source-code .source-line').count()>0,'no-JS highlighted topic source');ok(await np.locator('#run-example').isVisible(),'no-JS command and result');}
   await nojs.close();
-  // The new directory has no storage dependency; denied and corrupt storage remain harmless.
+   // denied 的 localStorage getter 每次访问都抛错；corrupt 则让 JSON.parse 失败。
+   // 两种状态下目录独立可用，旧工作台也须降级而非崩溃。
   for(const mode of ['denied','corrupt']){
    const context=await browser.newContext();await context.addInitScript(mode=>{if(mode==='denied')Object.defineProperty(window,'localStorage',{get(){throw Error('denied');}});else localStorage.setItem('coding-practice:learning:v1','{bad json');},mode);
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base);ok(await page.locator('#topic-search').isVisible(),'directory independent of '+mode+' storage');

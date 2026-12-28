@@ -10,13 +10,16 @@ from interview.foundations.packing_lab import (
 
 
 class PackingContracts(unittest.TestCase):
+    """独立文档装箱契约：注意力、监督目标和梯度权重必须同时正确。"""
     def setUp(self):
+        """固定种子23、线程1；每例新建两文档及双精度PackedLM，避免共享.grad。"""
         torch.manual_seed(23)
         torch.set_num_threads(1)
         self.docs = [[5, 6, 2], [7, 2]]
         self.model = PackedLM().double()
 
     def test_exact_example_labels_masks_positions(self):
+        # 长度8箱中逐项核对token、已移位label、文档内position及每行可见键数。
         p = pack_documents(self.docs)
         self.assertEqual(p.tokens.tolist(), [[5,6,2,7,2,0,0,0]])
         self.assertEqual(p.labels.tolist(), [[6,2,IGNORE,2,IGNORE,IGNORE,IGNORE,IGNORE]])
@@ -25,6 +28,7 @@ class PackingContracts(unittest.TestCase):
         self.assertFalse(p.allowed[0,0,3,2])
 
     def test_exact_fit_multirow_and_singleton_document(self):
+        # 长度3覆盖刚好装满、多箱及单EOS文档；单EOS无目标但也不能读前篇。
         p = pack_documents([[5,2], [2], [6,7,2]], block_size=3)
         self.assertEqual(p.tokens.tolist(), [[5,2,2], [6,7,2]])
         self.assertEqual((p.labels != IGNORE).sum().item(), 3)
@@ -36,6 +40,7 @@ class PackingContracts(unittest.TestCase):
         torch.testing.assert_close(total,reference,atol=1e-10,rtol=1e-9)
 
     def test_packed_logits_loss_and_gradients_match_independent_documents(self):
+        # 同模型逐篇与合箱的有效logits、NLL和所有参数梯度须一致。
         packed = pack_documents(self.docs)
         separate = [pack_documents([d]) for d in self.docs]
         logits = self.model(packed)
@@ -50,6 +55,7 @@ class PackingContracts(unittest.TestCase):
         for a,b in zip(g1,g2): torch.testing.assert_close(a,b,atol=1e-10,rtol=1e-9)
 
     def test_packed_manual_and_sdpa_gradients_match(self):
+        # 只切换注意力后端，验证打包目标的总损失与参数导数均匹配。
         p = pack_documents(self.docs)
         total, _ = loss_sum(self.model(p), p.labels)
         a = torch.autograd.grad(total, tuple(self.model.parameters()))
@@ -60,6 +66,7 @@ class PackingContracts(unittest.TestCase):
         for x,y in zip(a,b): torch.testing.assert_close(x,y,atol=1e-10,rtol=1e-9)
 
     def test_earlier_document_perturbation_cannot_leak_into_later(self):
+        # 替换等长前篇不能改变后篇；普通下三角mask作为确实会泄漏的负对照。
         a, b = pack_documents(self.docs), pack_documents([[10,11,2], [7,2]])
         torch.testing.assert_close(self.model(a)[:,3:5], self.model(b)[:,3:5], atol=0, rtol=0)
         # 只有 label mask 不够：普通 causal 允许第二篇读取第一篇。
@@ -68,6 +75,7 @@ class PackingContracts(unittest.TestCase):
         self.assertGreater((self.model(wrong_a)[:,3:5]-self.model(wrong_b)[:,3:5]).abs().max().item(), 1e-4)
 
     def test_eos_does_not_automatically_mask_cross_boundary_target(self):
+        # roll整行会把EOS_A的目标设为B首词7；显式边界标签必须为IGNORE。
         p = pack_documents(self.docs)
         wrong_labels = p.tokens.roll(-1, dims=1)
         wrong_labels[p.segments < 0] = IGNORE
@@ -77,6 +85,7 @@ class PackingContracts(unittest.TestCase):
         self.assertEqual((p.labels != IGNORE).sum().item(), 3)
 
     def test_pure_rope_allows_constant_global_offset_per_document(self):
+        # 隔离下每文档整体平移位置保持logits，全部位置归0则破坏相对位置。
         p = pack_documents(self.docs)
         global_pos = torch.arange(8)[None]
         # 隔离正确且只用原生 RoPE 时，第二文档所有位置加3不改变相对位置。
@@ -85,6 +94,7 @@ class PackingContracts(unittest.TestCase):
         self.assertGreater((self.model(p)-self.model(replace(p,positions=zero_pos)))[:,:5].abs().max().item(), 1e-4)
 
     def test_unequal_valid_targets_require_window_denominator(self):
+        # 1/3有效目标微批用统一分母4应等于合箱梯度，均值再平均则有偏。
         micros = [pack_documents([[5,2]]), pack_documents([[7,8,9,2]])]
         correct = accumulated_gradients(self.model, micros).clone()
         reference_batch = pack_documents([[5,2], [7,8,9,2]])
@@ -94,6 +104,7 @@ class PackingContracts(unittest.TestCase):
         self.assertGreater((biased-direct).norm().item(), 1e-3)
 
     def test_all_ignore_has_zero_loss_zero_gradient_and_skips_update(self):
+        # 全IGNORE返回连图0与None累积结果；真AdamW展示零梯度照样会衰减。
         p = pack_documents([[2]])
         logits = self.model(p)
         total,count = loss_sum(logits,p.labels)
@@ -111,17 +122,20 @@ class PackingContracts(unittest.TestCase):
         torch.testing.assert_close(weight,torch.tensor([0.99],dtype=torch.float64))
 
     def test_empty_microbatch_still_uses_global_denominator(self):
+        # 窗口加入一个0目标微批不应稀释另一个有效微批的梯度。
         a = accumulated_gradients(self.model,[pack_documents([[2]]),pack_documents([[7,2]])]).clone()
         b = accumulated_gradients(self.model,[pack_documents([[7,2]])])
         torch.testing.assert_close(a,b,atol=1e-10,rtol=1e-9)
 
     def test_loss_mask_removes_logits_gradient(self):
+        # [1,3,4]logits中中间目标IGNORE，反传后该位置四个词分数梯度全0。
         logits = torch.randn(1,3,4,dtype=torch.float64,requires_grad=True)
         total,count = loss_sum(logits,torch.tensor([[1,IGNORE,2]]))
         (total/count).backward()
         self.assertEqual(logits.grad[0,1].abs().sum().item(),0)
 
     def test_clipping_per_microbatch_is_not_clipping_accumulated_gradient(self):
+        # 用2和-1标量反例区别裁后求和/求和后裁剪，并核对非有限梯度报错。
         # 一维就足以反例：clip(2)+clip(-1)=0，但 clip(2-1)=1。
         clip = lambda g: g / max(1.,abs(g))
         self.assertEqual(clip(2.)+clip(-1.),0.)
@@ -136,6 +150,7 @@ class PackingContracts(unittest.TestCase):
             torch.nn.utils.clip_grad_norm_([param],1.,error_if_nonfinite=True)
 
     def test_reject_invalid_and_oversized_documents(self):
+        # 空语料/空篇、过长、无EOS、0/bool token及越界目标均须明确报错。
         for docs,size in (([],8),([[]],8),([[5,2]],1),([[5]],8),([[0,2]],8),([[True,2]],8)):
             with self.subTest(docs=docs,size=size), self.assertRaises(ValueError):
                 pack_documents(docs,size)

@@ -7,6 +7,11 @@ from runtime import scenario
 
 
 def content():
+    """无参数重跑七个执行场景和五种评测变体，返回完整JS赋值字符串。
+
+    window.AGENT_LAB包含runtime场景字典与evaluation变体字典，仅为序列化数据，
+    不含函数。这里不写文件；导出顺序和缩进固定，供--check逐字检测页面漂移。
+    """
     data = {"runtime": {s: scenario(s) for s in ("success", "timeout-before", "timeout-after",
             "crash", "denied", "invalid", "exhausted")},
             "evaluation": {v: evaluate(v) for v in VARIANTS}}
@@ -15,6 +20,11 @@ def content():
 
 
 def main():
+    """默认生成相邻demo-data.js并打印文件名；--check只比较现有文件，不改写。
+
+    无返回值；缺文件或内容不同以SystemExit报漂移，匹配才打印PASS。模块说明
+    参与argparse帮助，因此注释补在本定义而不改模块docstring。
+    """
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--check", action="store_true")
     a = p.parse_args()

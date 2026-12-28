@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    """按固定顺序运行旧 CPU 集成命令，写临时日志/结果 JSON，成功返回 None。
+
+    无参数；使用当前解释器、仓库 cwd 和禁用 CUDA 的环境，依赖已有 torch/Node。
+    先训练供 serving 使用的 checkpoint，先 SFT 再给 DPO/LoRA 初始化；
+    CPU DDP 用两进程/gloo。显式输出写到新临时目录，不下载模型或安装软件。
+    各命令无超时限制，非零退出仍收集后续结果，最后断言全部通过。
+    """
     output = Path(tempfile.mkdtemp(prefix='coding-practice-validation-'))
     env = dict(os.environ, CUDA_VISIBLE_DEVICES='', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1', TOKENIZERS_PARALLELISM='false')
     p = sys.executable

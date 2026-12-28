@@ -14,13 +14,24 @@ from .kernels import dense_attention
 
 
 def gather(x, world):
+    """默认进程组里将各rank的等形CPU张量x[L,*D]按rank顺序AG为[P*L,*D]。
+
+    world=P须等于已初始化组大小；所有rank的dtype/形状相同，至少一维。
+    不求和、不平均、不保持跨通信的autograd图；返回新张量。调用次序必须各rank一致。
+    """
     parts = [torch.empty_like(x) for _ in range(world)]
     dist.all_gather(parts, x.contiguous())
     return torch.cat(parts, dim=0)
 
 
 def collective_semantics(rank, world):
-    """RS 保留归约结果的本地片；AG 只是拼接，不能替代求和。"""
+    """在已建默认Gloo组的两rank上验证求和与分片，rank只能为0/1、world=2。
+
+    各rank造FP64[4]的arange+rank；AR后两卡均为[1,3,5,7]，RS后各留[2]，
+    AG将这两个片拼回[4]而不再次求和。另用int64[2]验证A2A的源/目的顺序。
+    返回字典含AR全量列表(长4)、RS/A2A本地列表(长2)和ring单rank发送B估算；
+    通信真实，ring字节公式只是模型。失败由断言或进程组超时暴露。
+    """
     x = torch.arange(4, dtype=torch.float64) + rank
     all_sum = x.clone()
     dist.all_reduce(all_sum)
@@ -44,6 +55,10 @@ def tensor_parallel(rank, world):
 
     这里完整权重仅作为测试 fixture；真实 TP 不在每卡保留全量参考。
     dist 不参与 autograd，显式传入输出梯度，并手动合并 dX。
+    rank/world要求已建两rank默认Gloo组。seed17生成CPU FP64：X/dY[3,4]、
+    W1[4,8]、W2[8,4]；每rank持W1列片[4,4]、对应W2行片[4,4]。
+    返回前向/dX最大绝对误差(float)及weight_gradients='passed'的字典；
+    实际检查两片dW，不返回张量，也不执行优化器更新。
     """
     torch.manual_seed(17)
     x = torch.randn(3, 4, dtype=torch.float64, requires_grad=True)
@@ -58,10 +73,13 @@ def tensor_parallel(rank, world):
     a = w1.detach()[:, sl].clone().requires_grad_()
     b = w2.detach()[sl].clone().requires_grad_()
     local = F.silu(xx @ a) @ b
+    # xx@a -> [3,4]局部隐藏通道；再@b -> [3,4]全输出通道的部分和。
+    # 两张形状一样的输出必须求和，不是拼接或平均，否则少了其他隐藏通道贡献。
     actual = local.detach().clone()
     dist.all_reduce(actual)
     torch.testing.assert_close(actual, ref, atol=1e-12, rtol=1e-12)
     local.backward(dy)
+    # dy是完整输出的同一份上游梯度[3,4]；dW留在各自片上，dX[3,4]需加各片贡献。
     dist.all_reduce(xx.grad)
     torch.testing.assert_close(xx.grad, x.grad, atol=1e-12, rtol=1e-12)
     torch.testing.assert_close(a.grad, w1.grad[:, sl], atol=1e-12, rtol=1e-12)
@@ -77,6 +95,8 @@ def sequence_parallel(rank, world):
 
     每卡算线性层的输入通道部分和，RS 同时归约并恢复 token 分片。
     这个小组合展示布局往返，不声称实现了完整 Megatron Transformer。
+    rank/world为默认Gloo组的0/1和2；seed19构造FP64 X[6,4]、W[4,4]。
+    返回local_shape=[3,4]、本地96B/复制192B及通过标记，不返回激活或反向梯度。
     """
     torch.manual_seed(19)
     x = torch.randn(6, 4, dtype=torch.float64)
@@ -87,6 +107,8 @@ def sequence_parallel(rank, world):
     torch.testing.assert_close(full, F.layer_norm(x, (4,)))
     h = slice(rank * 2, (rank + 1) * 2)
     partial = (full[:, h] @ w[h]).contiguous()
+    # AG前每卡LN[3,4]，AG后[6,4]；通道切片[6,2]@[2,4] -> [6,4]部分和。
+    # RS沿token轴切分，先跨rank求和再取各自[3,4]，不是把局部LN的hidden切半。
     result = torch.empty_like(local)
     dist.reduce_scatter_tensor(result, partial)
     expected = (F.layer_norm(x, (4,)) @ w).chunk(world, dim=0)[rank]
@@ -102,6 +124,9 @@ def context_ring(rank, world):
 
     计算使用全局因果位置。连续分块使 rank0 的许多远端块全不可见，
     不能对这种块计算 exp(-inf-(-inf))。这也是必要的边界测试。
+    rank/world为已建两rank默认组。seed23给全局FP64 Q/K/V[6,4]作对照；
+    本地Q[3,4]不移动，KV缓冲[2,3,4]首轴区分K和V，逐轮发给右邻居、收左邻居。
+    返回访问块数2、当地可见配对数(6或15)、最大误差及范围说明，不返回输出张量。
     """
     torch.manual_seed(23)
     q, k, v = [torch.randn(6, 4, dtype=torch.float64) for _ in range(3)]
@@ -121,6 +146,8 @@ def context_ring(rank, world):
         safe = torch.where(torch.isfinite(new_m), new_m, torch.zeros_like(new_m))
         alpha = torch.where(torch.isfinite(m), (m - safe).exp(), torch.zeros_like(m))
         p = (scores - safe[:, None]).exp()
+        # scores/p为[3,3]，按key轴sum得l[3]，p@V[3,4]得u[3,4]；
+        # 每轮更新同一套在线统计，不能对各块softmax结果简单平均。
         l, u = alpha * l + p.sum(-1), alpha[:, None] * u + p @ kv[1]
         m = new_m
         if step < world - 1:
@@ -143,6 +170,10 @@ def expert_dispatch(rank, world):
 
     专家 e 归 e//2 所有。包携带 token 下标和专家号；返回时保留原包次序，
     才能按 token index_add。多路由不是拼接，而是同 token 的贡献求和。
+    只支持已建默认组的rank0/1、world=2；seed29生成all_x[2,4,4]，轴为
+    rank/本地token/hidden；weights[4,4,4]轴为专家/输入hidden/输出hidden。
+    routes[4,2]指定四个本地token的两个专家，gates[2]=[.75,.25]。
+    返回分配计数(长4)、本rank发送分段(长2)、远端输入B、误差和丢弃数0的字典。
     """
     torch.manual_seed(29)
     all_x = torch.randn(world, 4, 4, dtype=torch.float64)
@@ -162,6 +193,8 @@ def expert_dispatch(rank, world):
                     count += 1
         counts.append(count)
     send = torch.stack(records)
+    # 每个本地token复制两次，共send[8,7]：前4项hidden，后3项token号/专家号/gate。
+    # 先按目标rank排好包；count不同时，必须先A2A交换每个目的的包数再分配接收缓冲。
     send_counts = torch.tensor(counts)
     recv_counts = torch.empty_like(send_counts)
     dist.all_to_all_single(recv_counts, send_counts)
@@ -175,6 +208,8 @@ def expert_dispatch(rank, world):
     # 原先接收的源分段直接变成返回目的分段，split sizes 要对调。
     dist.all_to_all_single(returned, outputs, counts, incoming_counts)
     result = torch.zeros(4, 4, dtype=torch.float64)
+    # 返回的[8,4]仍按send次序，对每行乘[8,1]gate，再按token号归并成[4,4]。
+    # 若覆盖赋值而非index_add，同一token只会留下最后一个专家的贡献。
     result.index_add_(0, send[:, 4].long(), returned * send[:, 6:7])
     ref = torch.stack([sum(gates[c] * (all_x[rank, t] @ weights[routes[t, c]]) for c in range(2)) for t in range(4)])
     torch.testing.assert_close(result, ref, atol=1e-12, rtol=1e-12)
@@ -191,6 +226,10 @@ def sharded_adam(rank, world):
 
     rank0 两个样本、rank1 四个样本。先归约 loss 的和，再除全局元素数，
     否则简单平均两个 local mean 会把小 batch 样本加倍加权。
+    rank/world为已建两rank默认组。seed31构造X[6,4]、target[6,2]、W[4,2]，
+    本地持扁平参数片[4]；AG成[8]再reshape[4,2]，临时参与本rank数据反传。
+    返回每rank参数/Adam矩元素数、全局分母12、正确更新误差、错误均值梯度误差；
+    全量参考与临时参数都在进程内，不能用本函数进程内存声称FSDP显存节省。
     """
     torch.manual_seed(31)
     x, target = torch.randn(6, 4, dtype=torch.float64), torch.randn(6, 2, dtype=torch.float64)
@@ -207,6 +246,8 @@ def sharded_adam(rank, world):
     loss_sum.backward()
     grad_shard = torch.empty_like(param)
     dist.reduce_scatter_tensor(grad_shard, whole.grad.flatten().contiguous())
+    # whole.grad本rank[4,2]是局部loss求和的梯度；RS对扁平[8]求和后取[4]。
+    # 必须除全局target元素数6*2=12，而非本地4/8或world=2，才等价全局MSE均值。
     param.grad = grad_shard / target.numel()
     # 反例也使用真实通信：先各自除本地元素数，再平均 rank，会错误改变权重。
     wrong_mean = whole.grad.flatten() / target[sl].numel()
@@ -232,6 +273,11 @@ CASES = {"collectives": collective_semantics, "tensor": tensor_parallel,
 
 
 def _worker(rank, world, rendezvous, case, output_dir):
+    """spawn子进程入口：按rank/world和FileStore URI建40秒超时的默认CPU/Gloo组。
+
+    case是CASES键，函数在所有rank上执行同一案例；向output_dir写本rank.json，
+    正常返回None。案例断言/通信错误向父进程传播；finally销毁组，避免残留状态。
+    """
     torch.set_num_threads(1)
     dist.init_process_group("gloo", init_method=rendezvous, rank=rank,
                             world_size=world, timeout=timedelta(seconds=40))
@@ -243,7 +289,12 @@ def _worker(rank, world, rendezvous, case, output_dir):
 
 
 def run(case):
-    """FileStore 避免占用固定 rendezvous TCP 端口；通信只在本机 CPU。"""
+    """接收CASES中的案例名，启动两个本机CPU进程，返回按rank排序的长度2字典列表。
+
+    临时FileStore URI避免占用固定会合端口；实际Gloo仍需本机进程能互联。
+    子进程写临时JSON，父进程读取后清理目录；任一子进程异常会由spawn抛出，
+    不静默跳过为通过。不会初始化CUDA，也不测NCCL带宽。
+    """
     with tempfile.TemporaryDirectory(prefix="training-gloo-") as tmp:
         rendezvous = Path(tmp, "store").as_uri()
         mp.spawn(_worker, args=(2, rendezvous, case, tmp), nprocs=2, join=True)
@@ -251,6 +302,7 @@ def run(case):
 
 
 def main():
+    """解析必填--case并打印两个rank的结果JSON，返回None；错误案例名在建组前退出2。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=CASES, required=True)
     print(json.dumps(run(parser.parse_args().case), ensure_ascii=False, indent=2))

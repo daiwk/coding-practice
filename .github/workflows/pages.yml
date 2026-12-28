@@ -27,6 +27,7 @@ on:
       - '.github/workflows/pages.yml'
 
 permissions:
+  # 默认仅只读源码；只有末尾手动部署 job 单独申请 Pages/OIDC 写权限。
   contents: read
 
 concurrency:
@@ -35,7 +36,7 @@ concurrency:
 
 jobs:
   build:
-    # Playwright 1.56.1 supports 24.04, not the moving ubuntu-latest (26.04).
+    # 固定 Playwright 支持的 24.04；此 job 不安装 torch、不执行教学训练。
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +49,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-site.txt
+      # 先检查提交的派生文档/索引，再构建全新的 _site；不让过期行号悄悄发布。
       - run: python scripts/generate_catalog.py --check
       - run: python scripts/generate_run_docs.py --check
       - run: python scripts/topics.py check --require-all
@@ -59,6 +61,7 @@ jobs:
       - run: python scripts/build_site.py
       - run: python scripts/check_site.py
       - name: Install isolated browser test tools
+        # npm 与浏览器装 RUNNER_TEMP，不进入白名单站点或项目依赖清单。
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
@@ -68,6 +71,7 @@ jobs:
         run: |
           python scripts/preview_site.py --port 8000 &
           server=$!
+          # 保存本 shell 的服务 PID，退出时只停该服务；浏览器只访问生成站点。
           trap 'kill "$server"' EXIT
           node tests/site_browser.cjs
           node tests/source_browser.cjs
@@ -76,6 +80,7 @@ jobs:
           path: _site
 
   cpu-examples:
+    # 另一个干净 runner 上做 CPU 回归；训练产物/证据不加入 Pages artifact。
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -92,6 +97,7 @@ jobs:
       - run: python scripts/verify_all.py --legacy --group-verifiers
 
   deploy:
+    # PR 只验收和上传制品；须手动选择 deploy、位于 main 且两个 job 成功才可部署。
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
     needs: [build, cpu-examples]
     runs-on: ubuntu-latest

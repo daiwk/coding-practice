@@ -6,7 +6,9 @@ from interview.systems.inference.lab import Model, PagedKV, demo, dense_attentio
 
 
 class InferenceTest(unittest.TestCase):
+    """对单层分页GQA做数值/页生命周期测试；测试无入参、正常返回None。"""
     def assert_matrix_close(self, actual, expected, tolerance=1e-12):
+        """对同形[Hq,D]实数列表逐元素查有限值与绝对误差≤tolerance，错形也须失败。"""
         self.assertEqual(len(actual), len(expected))
         for x, y in zip(actual, expected):
             self.assertEqual(len(x), len(y))
@@ -15,6 +17,7 @@ class InferenceTest(unittest.TestCase):
                 self.assertAlmostEqual(a, b, delta=tolerance)
 
     def test_paging_and_streaming_match_dense(self):
+        """扫MHA/MQA/GQA头数、种子、页长和位置，将分页[Hq,3]输出对拍独立dense。"""
         for hq, hkv in ((1, 1), (4, 1), (4, 2), (4, 4)):
             for seed in (0, 7, 42):
                 query, keys, values = fixture(seed=seed, query_heads=hq, kv_heads=hkv)
@@ -28,6 +31,7 @@ class InferenceTest(unittest.TestCase):
                                                  dense_attention(query, keys, values, pos))
 
     def test_chunk_append_and_causal_mask(self):
+        """先缓存4项再追加极大未来V，位置3的输出必须不变，证明mask不泄漏未来。"""
         q, k, v = fixture()
         cache = PagedKV(3, 10, 2, 3)
         cache.append("A", k[:4], v[:4])
@@ -39,6 +43,7 @@ class InferenceTest(unittest.TestCase):
         self.assert_matrix_close(first, dense_attention(q, k, v, 3))
 
     def test_exact_uniform_gqa_head_mapping(self):
+        """零Q使三位置等权，四Q头必须得[4,4,40,40]，尾页None不应计入分母。"""
         cache = PagedKV(2, 4, 2, 1)
         cache.append("x", [[[1], [2]], [[3], [4]], [[5], [6]]],
                      [[[2], [20]], [[4], [40]], [[6], [60]]])
@@ -47,6 +52,7 @@ class InferenceTest(unittest.TestCase):
         self.assertEqual(cache.stats()["slack_slots"], 1)
 
     def test_stable_extreme_logits(self):
+        """百万量级logits仍须有限；另用两块验证全局概率质量加权得7.5而非局部均值5。"""
         cache = PagedKV(1, 3, 1, 1)
         k, v = [[[1000]], [[1001]], [[-1000]]], [[[1]], [[3]], [[5]]]
         cache.append("x", k, v)
@@ -58,6 +64,7 @@ class InferenceTest(unittest.TestCase):
         self.assert_matrix_close(counterexample.attend("x", [[1]], 1), [[7.5]])
 
     def test_oom_shape_error_atomic_and_reclaim(self):
+        """两张双槽页写3项后，OOM/错形须保持整个对象状态，释放后可重用全部页。"""
         cache = PagedKV(2, 2, 1, 1)
         cache.append("A", [[[1]], [[2]], [[3]]], [[[10]], [[20]], [[30]]])
         before = copy.deepcopy(cache.__dict__)
@@ -79,6 +86,7 @@ class InferenceTest(unittest.TestCase):
             cache.release("A")
 
     def test_input_copy_and_errors(self):
+        """写入后改调用者V不应污染缓存，并拒绝空Q、错头宽/位置、非有限值与头数不整除。"""
         cache = PagedKV(2, 2, 1, 1)
         k, v = [[[1]]], [[[9]]]
         cache.append("x", k, v)
@@ -101,6 +109,7 @@ class InferenceTest(unittest.TestCase):
             gqa.attend("x", [[1], [1], [1]], 0)
 
     def test_roofline_units_and_gqa(self):
+        """核对128KiB/token和decode下界14.268566528ms；改KV头只改变预算KV项。"""
         m = Model()
         r = roofline(m)
         self.assertEqual(r["kv_bytes_per_token_all_layers"], 131072)
@@ -121,6 +130,7 @@ class InferenceTest(unittest.TestCase):
             roofline(Model(kv_heads=3))
 
     def test_metrics_denominator_and_scope(self):
+        """10/[35,43,55]ms须得TTFT25/TPOT10/E2E45，单输出None，非法时钟报错。"""
         self.assertEqual(latency_metrics(10, [35, 43, 55]), {"ttft_ms": 25, "tpot_ms": 10, "e2e_ms": 45})
         self.assertIsNone(latency_metrics(10, [35])["tpot_ms"])
         for arrival, emitted in ((10, []), (10, [9]), (10, [20, 19]), (math.nan, [20])):
@@ -128,6 +138,7 @@ class InferenceTest(unittest.TestCase):
                 latency_metrics(arrival, emitted)
 
     def test_demo_fixture(self):
+        """默认交错A页表[0,2,3]，释放B空槽4→2；更换页长仍与dense误差<1e-12。"""
         d = demo()
         self.assertEqual(d["before_release"]["tables"], {"A": [0, 2, 3], "B": [1]})
         self.assertEqual(d["before_release"]["slack_slots"], 4)

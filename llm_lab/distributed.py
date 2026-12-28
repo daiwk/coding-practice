@@ -10,6 +10,12 @@ from .common import device_for
 
 @dataclass(frozen=True)
 class Runtime:
+    """初始化后的只读进程身份；不保存模型、张量分片或通信句柄。
+
+    device 是本进程运算设备；rank 是全局默认组编号，local_rank 只在本机编号；
+    world_size 是默认组进程总数，backend 为 None 表示 single，否则是后端名。
+    例如两机各4卡时第二机首进程可为 rank=4/local_rank=0，二者不可混用。
+    """
     device: torch.device
     rank: int = 0
     local_rank: int = 0
@@ -18,11 +24,20 @@ class Runtime:
 
     @property
     def distributed(self):
+        """返回 bool：是否选择了通信后端；world_size=1 的 DDP 也可为 True。"""
         return self.backend is not None
 
 
 def initialize(strategy="single", device_name="auto", backend="auto"):
-    """single 直接运行；ddp/fsdp 由 torchrun 设置 rendezvous 环境后运行。"""
+    """返回 Runtime，并在 ddp/fsdp 模式建立所有后续 collective 共用的默认组。
+
+    strategy 为 single/ddp/fsdp，device_name 为 cpu/cuda/auto 等设备字符串，
+    backend 为 auto/gloo/nccl。single 不建组；分布式从 torchrun 环境取
+    RANK/WORLD_SIZE/MASTER_ADDR/MASTER_PORT，CUDA 另按 LOCAL_RANK 绑卡。
+    auto 对 CPU 选 Gloo、对 CUDA 选 NCCL；FSDP 在本项目必须用 CUDA。
+    环境缺失、设备越界或后端不支持时抛 ValueError，建组错误由 PyTorch 抛出。
+    不负责退出清理：调用者须在 finally 中 destroy_process_group()。
+    """
     world = int(os.environ.get("WORLD_SIZE", "1"))
     rank = int(os.environ.get("RANK", "0"))
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))

@@ -24,8 +24,19 @@ from .model import Block, ModelConfig, TinyLM
 
 
 class Batches:
-    """按进程独立采样 [B,T+1]，切成输入/下一token标签 [B,T]。"""
+    """保存本 rank 的采样器，不保存或切分模型权重。
+
+    batch=B 是每 rank 的序列数，length=T 是每条输入的 token 数。
+    generator 独立推进；tokens 为 None 时用循环合成数据，否则是设备上的
+    一维 int64 字节流 [N]。next() 每次返回两个 [B,T]，而非全局 batch。
+    """
     def __init__(self, batch, length, device, seed, text_file=None, split="train"):
+        """配置正整数 B/T、torch.device 和本 rank 的整数 seed，返回 None。
+
+        text_file 可为字节文本路径；只在初始化时读取，前90%供 train、
+        后10%供其他 split（调用方用 val）。所选区间不足 T+1 字节时报错。
+        不给文件时不读磁盘；device 决定采样器和数据张量所在设备。
+        """
         self.batch, self.length, self.device = batch, length, device
         # 独立 Generator 避免数据采样改变模型初始化/其他实验的全局随机状态。
         self.generator = torch.Generator(device=device).manual_seed(seed)
@@ -40,6 +51,12 @@ class Batches:
             self.tokens = torch.tensor(list(part), dtype=torch.long, device=device)
 
     def next(self):
+        """采样 (x,y)：均为设备上的 int64 [B,T]，y 比 x 向右错一位。
+
+        合成路径 token 在32～95循环，例如长度3的一行可取 [32,33,34,35]，
+        得 x=[32,33,34]、y=[33,34,35]；文本路径的值域为字节0～255。
+        调用会推进独立 generator；切片可能不连续，后续 flatten 会处理布局。
+        """
         if self.tokens is None:
             # 可快速学习的循环序列，只用来验证实现/吞吐，不代表语言能力。
             start = torch.randint(0, 64, (self.batch, 1), generator=self.generator,
@@ -48,12 +65,19 @@ class Batches:
         else:
             starts = torch.randint(len(self.tokens) - self.length, (self.batch, 1),
                                    generator=self.generator, device=self.device)
+            # [B,1] 起点 + [T+1] 偏移广播为 [B,T+1]，每行是一段连续文本。
             tokens = self.tokens[starts + torch.arange(self.length + 1, device=self.device)]
         # 明确错开一位，防止把当前 token 当标签而让模型只学会抄写。
         return tokens[:, :-1], tokens[:, 1:]
 
 
 def arguments():
+    """读 CLI/可选 JSON，返回训练配置 Namespace；显式 CLI 覆盖 JSON 默认值。
+
+    batch_size 是每 rank 每微批的序列数，seq_len 是 token 数，steps 是更新
+    次数而非微批数。验证主要规模为正；配置键未知或非法时 argparse 退出2。
+    此处只解析，不建模型、不初始化通信，也不写 output 目录。
+    """
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--config")
     p.add_argument("--strategy", choices=["single", "ddp", "fsdp"], default="single")
@@ -85,6 +109,15 @@ def arguments():
 
 
 def main():
+    """无 Python 入参的训练 CLI；参数来自 arguments()，正常结束返回 None。
+
+    TinyLM 接收 int64 [B,T]，返回(logits[B,T,256], None)，训练不保存推理KV缓存。
+    single 本地训练；DDP 每 rank 复制模型并平均梯度；FSDP 按 Block 聚合与
+    分片参数。所有 rank 必须执行相同次数的前反向、验证和 collective。
+    rank0 写 config/metrics/summary，未指定 --no-save 时另存仅权重的 model.pt，
+    不含 Adam/RNG，因此不是完整恢复点。打印 loss/有效 token/s，不能当能力分数；
+    GPU 显存是 allocated GiB，CPU 报0；异常仍在 finally 销毁进程组。
+    """
     a = arguments()
     seed_all(a.seed)
     # 初始化种子一致，保证所有副本从相同权重起步；数据seed随后按rank区分。
@@ -120,10 +153,17 @@ def main():
         if a.precision == "bf16" and device.type == "cuda" and not bf16 and rank == 0:
             warnings.warn("当前GPU不支持BF16，本轮使用FP32；已记录实际精度")
         # 参数/Adam状态仍是FP32；autocast主要降低前向中部分算子的计算精度。
+        # amp每次返回新上下文而非执行前向；本实现CPU总用nullcontext，不启用CPU BF16。
         amp = lambda: torch.autocast(device.type, dtype=torch.bfloat16) if bf16 else nullcontext()
 
         @torch.no_grad()
         def evaluate():
+            """闭包读取模型与配置，在固定 seed 的4个本地批上返回 float 平均 CE。
+
+            每批 [B,T,256] 展平为 [B*T,256]，标签 [B*T]，按有效 token 求均值。
+            所有 rank 的 B/T 相同，故本地均值再跨 rank 求和除 world 才是全局均值。
+            暂切 eval，结束恢复 train；不反传，独立验证采样器不会推进训练数据状态。
+            """
             model.eval()
             # 每次验证重建相同seed的采样器，前后loss可在固定样本上比较。
             batches = Batches(a.batch_size, a.seq_len, device, a.seed + 9999, a.text_file, "val")
@@ -163,6 +203,8 @@ def main():
                     x, y = train.next()
                     with amp():
                         logits, _ = model(x)
+                        # 合并 batch/token 两轴，每个位置对应一个256类的下一字节标签；
+                        # 不能沿 vocab 轴求均值，也不能让未错位的 x 充当 y。
                         loss = F.cross_entropy(logits.float().flatten(0, 1), y.flatten())
                     # loss/累积步数，使一次更新等价于对所有微批求均值。
                     # DDP只在最后一个微批同步，之前的梯度留在本地累积。
@@ -210,6 +252,8 @@ def main():
                             "step": a.steps, "note": "weights only; no optimizer resume"},
                            output / "model.pt")
         if rank == 0:
+            # 吞吐统计固定丢前3个计时step（不足4步则全保留），不是按--warmup切片；
+            # --warmup只控制上面的学习率爬升。汇总用总token/总秒数，非逐步速率平均。
             measured = records[3:] or records
             throughput = sum(r["global_tokens"] for r in measured) / \
                 sum(r["step_seconds_max"] for r in measured)

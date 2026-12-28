@@ -11,7 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Page(HTMLParser):
+    """检查单页的结构与链接，并提取源码纯文本，不执行脚本。
+
+    links 收集 href/src，resources 只收集运行资源，ids 用来查重复和锚点；
+    stack 检查非空元素的闭合顺序。source_path 来自专题 main，source_text
+    为 None 或源码区累计文本，in_source 标记当前是否位于该 code 内。
+    """
     def __init__(self):
+        """初始化空收集器；root/viewport 分别记录中文 lang 和视口声明是否存在。"""
         super().__init__()
         self.links, self.ids, self.root, self.viewport = [], set(), False, False
         self.resources = []
@@ -21,6 +28,7 @@ class Page(HTMLParser):
         self.source_path = None
 
     def handle_starttag(self, tag, attrs):
+        """记录链接、资源与 ID，进入源码区并压栈；重复 ID 当场触发断言。"""
         a = dict(attrs)
         if tag == 'main' and 'data-source-path' in a:
             self.source_path = a['data-source-path']
@@ -42,15 +50,23 @@ class Page(HTMLParser):
             self.stack.append(tag)
 
     def handle_endtag(self, tag):
+        """退出源码区并校验结束标签与栈顶相符；不闭合/错序结构触发断言。"""
         if tag == 'code': self.in_source = False
         assert self.stack and self.stack[-1] == tag, ('unbalanced HTML',tag,self.stack)
         self.stack.pop()
 
     def handle_data(self, value):
+        """仅在源码 code 内累积已解实体的文本，用于与原文件逐字符比较。"""
         if self.in_source: self.source_text += value
 
 
 def check(output):
+    """只读检查 output 生成站点，打印统计，成功返回 None；失败抛出异常。
+
+    output 是 _site 的 Path：核对 HTML 结构、相对链接/锚点、离线运行资源、
+    源码原文、catalog 映射及资产清单 SHA256，并排除归档与私密文件。
+    不访问外站、不运行教学示例；只运行本仓库旧目录生成器以取得期望记录。
+    """
     pages = {}
     for path in output.rglob('*.html'):
         page = Page(); page.feed(path.read_text()); pages[path.resolve()] = page
@@ -62,6 +78,7 @@ def check(output):
             parsed = urlsplit(url)
             assert not parsed.scheme and not parsed.netloc, ('external runtime resource', path, url)
         if page.source_text is not None:
+            # 普通阅读页去掉末尾 .html 即是原文件；专题则用显式的相对 source_path。
             raw = (path.parent / page.source_path).resolve() if page.source_path else Path(str(path)[:-5])
             assert raw.is_relative_to(output.resolve()), ('outside raw source', path)
             assert raw.is_file() and page.source_text == raw.read_text(), ('source roundtrip mismatch', path)
@@ -70,6 +87,7 @@ def check(output):
             if parsed.scheme or parsed.netloc:
                 assert parsed.scheme in ('https','http','mailto'), (path,url)
                 continue
+            # 不能用 /assets 这样的站根地址：Pages 实际部署在 /coding-practice/ 下。
             assert not parsed.path.startswith('/'), ('root-relative path breaks Pages prefix',path,url)
             target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
             assert target.is_relative_to(output.resolve()), (path,url)
@@ -110,6 +128,7 @@ def check(output):
         for homepage in (output / 'index.html', output / 'interview/index.html'):
             assert f'data-topic="{row["id"]}"' in homepage.read_text(), ('missing static directory record', row['id'])
     manifest = json.loads((output/'asset-manifest.json').read_text())
+    # 集合相等同时抓漏发与多发；摘要再检查同名文件内容，清单自身与 .nojekyll 特列。
     actual = {p.relative_to(output).as_posix() for p in output.rglob('*') if p.is_file()}
     assert actual == set(manifest['sha256']) | {'.nojekyll','asset-manifest.json'}
     for rel, digest in manifest['sha256'].items():

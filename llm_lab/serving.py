@@ -10,7 +10,24 @@ from .model import TinyLM, load_model
 
 @torch.inference_mode()
 def generate(model, prompt, new_tokens, cached, device):
-    """固定长度greedy解码；缓存模式第一次prefill，以后只输入新token。"""
+    """在给定模型上生成固定数量 token，同时测本机逐步 wall clock。
+
+    model 遵循 TinyLM.forward 契约，已放到 device 并由调用方设为 eval；
+    prompt 是该设备上的 int32/int64 ID 张量 [B,P]，B/P>0，值域
+    [0,vocab_size)；CLI 的 torch.randint 默认生成 int64 提示。
+    new_tokens=N>0；cached 是布尔开关；device 为 torch.device，用于 CUDA
+    同步计时。返回 (tokens,stats)：tokens 为同设备 int64 的 [B,P+N]；
+    stats 含 ttft_ms（首步）、mean_decode_ms（后 N-1 步均值，N=1 时为 0）、
+    wall_seconds（整个循环）与 output_tokens_per_second=B*N/总秒数。
+
+    缓存模式先消费 [B,P] 提示（prefill），首个输出无需额外 decode forward；
+    第 s>0 步只消费上一输出 [B,1]。第 s 步 forward 后，每层 K/V 为
+    [B,Hkv,P+s,Dh]；Dh=模型宽度/H，Q 为 [B,H,本轮输入长度,Dh]，
+    不存旧 Q；模型内部 Q 有 H 个头、K/V 仅 Hkv 个头，GQA 分组读同一 KV。
+    无缓存模式每步消费 [B,P+s] 并重算前缀。两种模式都用最后位置 logits
+    取 argmax，不采样、不遇 EOS 提前停，也不修改 prompt 本体。
+    计时包括 Python 循环与逐 token 设备同步，不含网关、排队或网络发送。
+    """
     tokens, cache = prompt, None
     synchronize(device)
     start = time.perf_counter()
@@ -18,8 +35,11 @@ def generate(model, prompt, new_tokens, cached, device):
     for step in range(new_tokens):
         tick = time.perf_counter()
         inp = tokens if not cached or step == 0 else tokens[:, -1:]
-        # 未缓存会重复计算整个前缀；缓存模式由模型把旧KV和新KV拼接。
+        # 第0步无旧缓存；后续cache为逐层(K,V)列表。模型沿第2轴追加本轮KV，
+        # 长度P+s-1→P+s；新输出尚未作为输入，其KV要等下一轮才写入。
         logits, cache = model(inp, cache=cache if cached else None, use_cache=cached)
+        # logits:[B,本轮输入长度,V]。先选最后一个输入位置，再沿词表 V 取最大；
+        # keepdim 保留 [B,1]，才能沿时间轴拼到 tokens:[B,P+step] 后面。
         token = logits[:, -1].argmax(-1, keepdim=True)
         tokens = torch.cat((tokens, token), dim=1)
         synchronize(device)
@@ -33,6 +53,15 @@ def generate(model, prompt, new_tokens, cached, device):
 
 
 def main():
+    """CLI：建/载入 TinyLM，用随机 [batch,prompt-length] 提示对照两种生成路径。
+
+    无函数参数，选项由 argparse 读取；默认 FP32、2×256 提示、每条输出 32 项，
+    seed_all(42) 重设全局 RNG 并设4个CPU线程；提示ID固定在0..255，
+    checkpoint 也须支持这些ID。各模式先预热，再重复计时取字段均值。
+    --compile 包装模型；总会打印 JSON，--output 还会建父目录并写文件，返回 None。
+    长度/批量/重复数须为正，greedy 输出不同则抛 AssertionError，不能拿
+    数值不等价路径比较性能；CUDA 的峰值 MiB 含权重/缓存，不只是 KV 字节。
+    """
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--device", default="auto")
     p.add_argument("--checkpoint")

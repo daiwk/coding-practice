@@ -18,6 +18,11 @@ from .resources import CacheTerm, cache_breakdown
 def latent_attention(query, latent, up_key, up_value):
     """query=[Q,Dk], latent=[T,C], up_key=[C,Dk], up_value=[C,Dv]。
 
+    Q是独立查询数，T>0是所有查询都可见的历史长度，C是内容潜维，
+    Dk/Dv是恢复后的键/值宽度。四个输入为同设备、兼容浮点dtype的张量；
+    返回同dtype的[Q,Dv]内容读出，可对全部输入反传，不修改输入。
+    例如[2,6]查询读[7,3]潜缓存，经[3,6]/[3,5]投影返回[2,5]。
+
     通常先恢复 K=C@Uk, V=C@Uv；结合律允许把 Uk 吸收到查询侧、Uv 移到
     加权求和之后，从而历史只保存 C。缩放因子仍取原始键宽 sqrt(Dk)，
     不能误换成 sqrt(C)。此恒等式只覆盖内容路径，不是完整 MLA 前向。
@@ -27,12 +32,21 @@ def latent_attention(query, latent, up_key, up_value):
             latent.shape[1] != up_value.shape[0] or query.shape[1] != up_key.shape[1]):
         raise ValueError("Q/K/V内容潜维或键维不匹配，历史不能为空")
     projected_query = query @ up_key.T  # [Q,C]；这里不是直接拿潜维查询代替原查询。
+    # [Q,C]@[C,T]得到[Q,T]；最后一维softmax使每个查询在T个历史位置上和为1。
     weights = (projected_query @ latent.T / math.sqrt(query.shape[-1])).softmax(-1)
+    # 先把历史压成[Q,C]，再恢复成[Q,Dv]，避免先物化整段[T,Dv]的V。
     return (weights @ latent) @ up_value
 
 
 def indexed_attention(query, keys, values, index_scores, k, visible):
     """单查询两阶段读取；先因果过滤索引，再 gather KV 做精细注意力。
+
+    query=[Dk]、keys=[T,Dk]、values=[T,Dv]是同dtype浮点张量，
+    index_scores=[T]给每个位置一个有限可排序分数，可用独立数值dtype；
+    各张量设备须一致，注意力输入不要求归一化。
+    整数1<=k<=visible<=T；只允许读取位置[0,visible)。返回二元组
+    (output=[Dv]浮点张量, selected=[k]整型位置张量)，位置按索引分数
+    降序、平局按原位置排序，不是按时间排序；输入不变。
 
     index_scores=[T] 是外部输入的低成本分数。visible 是可见历史长度；
     必须在 top-k 前遮住未来，否则未来的高分会挤走合法候选。返回选中位置
@@ -45,6 +59,8 @@ def indexed_attention(query, keys, values, index_scores, k, visible):
         raise ValueError("输入形状不符或候选数超过可见历史")
     # 稳定排序使平局按位置先后固定，不把隐藏的硬件topk平局规则当实验变量。
     selected = torch.argsort(index_scores[:visible], descending=True, stable=True)[:k]
+    # keys[selected]=[k,Dk]，点积降成[k]；softmax沿候选维归一化。
+    # 最后[k]@[k,Dv]得到[Dv]，不是把每个候选单独归一化。
     weights = (keys[selected] @ query / math.sqrt(query.numel())).softmax(0)
     return weights @ values[selected], selected
 
@@ -55,9 +71,14 @@ class WindowCache:
     只用于无梯度解码；必须与绝对位置一并保存。仅缩短attention mask却保留
     全长K/V没有此内存上界。覆盖最旧槽后，读取时恢复时间顺序，避免把存储
     槽位当成RoPE等位置编码的绝对下标。
+
+    keys=[capacity,key_width]、values=[capacity,value_width]为CPU存储；
+    seen累计成功写入的token数，不是当前有效长度。未写入的empty槽不可读取，
+    有效长度为min(seen,capacity)；读出使用高级索引，会产生按时间排序的副本。
     """
 
     def __init__(self, capacity, key_width, value_width, dtype=torch.float64):
+        """用正整数容量/键宽/值宽分配两块CPU张量，默认float64，seen初始为0。"""
         if any(not isinstance(x, int) or x <= 0 for x in (capacity, key_width, value_width)):
             raise ValueError("容量与键值宽度均为正整数")
         self.capacity = capacity
@@ -66,6 +87,11 @@ class WindowCache:
         self.seen = 0
 
     def append(self, key, value):
+        """写入无梯度的[key_width]键与[value_width]值，原位覆盖一槽并返回None。
+
+        copy_按缓存dtype存入；只做解码参考，不保留反向图。第capacity+1次
+        写入覆盖槽0，但其绝对位置是capacity，而不是重新从位置0开始。
+        """
         if key.shape != self.keys.shape[1:] or value.shape != self.values.shape[1:]:
             raise ValueError("每次写入一个key/value向量")
         if key.requires_grad or value.requires_grad:
@@ -76,6 +102,11 @@ class WindowCache:
         self.seen += 1
 
     def read(self):
+        """返回(K=[N,key_width],V=[N,value_width],绝对位置=[N])的时间序副本。
+
+        N=min(seen,capacity)，位置为CPU int64；空缓存抛ValueError。
+        例如容量3、写入9次时位置是[6,7,8]，不能把物理槽号当绝对位置。
+        """
         if self.seen == 0:
             raise ValueError("空缓存不能做softmax")
         positions = torch.arange(max(0, self.seen - self.capacity), self.seen)
@@ -84,6 +115,12 @@ class WindowCache:
 
 
 def mla_case():
+    """本地seed17生成float64小矩阵，核验[2,5]内容读出等价及3-token专家派发。
+
+    无参数；返回字典含最大误差float、路由数int、激活比例float及1152字节/
+    4.5MiB教学账和scope字符串。会构建模型/前向计算但不训练、打印或写盘，
+    fork_rng保存并恢复CPU随机状态；不包含MLA位置路径或跨卡MoE。
+    """
     generator = torch.Generator().manual_seed(17)
     q, c, uk, uv = [torch.randn(*shape, generator=generator, dtype=torch.float64)
                     for shape in [(2, 6), (7, 3), (3, 6), (3, 5)]]
@@ -107,6 +144,12 @@ def mla_case():
 
 
 def sparse_case():
+    """用4个手工历史位置比较好/坏索引：位置3虽高分但不可见，位置2才是证据。
+
+    无参数；返回字典：good_index_positions为长度1的位置列表，三个output
+    各为长度1浮点列表，另含索引/精读/总成本及成本比float、scope字符串。
+    断言K=visible时和dense一致；仅构造CPU张量，不打印、不训练或写盘。
+    """
     query = torch.tensor([1.0, 0.0], dtype=torch.float64)
     keys = torch.tensor([[0., 0.], [0., 0.], [12., 0.], [100., 0.]], dtype=torch.float64)
     values = torch.tensor([[0.], [0.], [1.], [-100.]], dtype=torch.float64)
@@ -129,6 +172,12 @@ def sparse_case():
 
 
 def window_case():
+    """seed17生成Q/K/V=[9,4]，逐个写入窗口3，核验真实回收不改变窗口注意力。
+
+    无参数；返回字典含window=3、末位置列表[6,7,8]、误差float、物理键元素数
+    12及教学缓存MiB标量、scope。循环内将单查询[1,4]与全历史[9,4]参考对照，
+    并确认底层分配地址不变；无打印/写盘，不是完整Gemma网络。
+    """
     generator = torch.Generator().manual_seed(17)
     q, k, v = [torch.randn(9, 4, generator=generator, dtype=torch.float64) for _ in range(3)]
     cache = WindowCache(3, 4, 4)
@@ -140,6 +189,7 @@ def window_case():
         actual = manual_attention(q[t:t+1], retained_k, retained_v,
                                   torch.ones(1, len(positions), dtype=torch.bool))
         valid = (torch.arange(9) <= t) & (torch.arange(9) >= t - 2)
+        # valid=[9]扩成[1,9]后对应一个查询；区间[t-2,t]恰好最多3个位置。
         expected = manual_attention(q[t:t+1], k, v, valid[None])
         torch.testing.assert_close(actual, expected, atol=1e-12, rtol=1e-12)
         assert positions.tolist() == list(range(max(0, t - 2), t + 1))
@@ -155,6 +205,7 @@ def window_case():
 
 
 def main():
+    """读取必填--case，运行一个CPU实验并打印JSON；返回None，线程数设为1。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["mla", "sparse", "window"], required=True)
     case = parser.parse_args().case

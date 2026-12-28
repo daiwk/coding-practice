@@ -48,6 +48,12 @@ practice/coding/implement-masked-softmax.html""".splitlines()
 
 
 def validate_catalog():
+    """读本目录JSON数组，断言35篇清单、字段、真实定义与argv一致，返回记录列表。
+
+    每记录为id/source/title/kind/file/argv/focus/expect/note字典；reading的文件、
+    定义、预期为空字符串，argv为空列表。只解析源码AST，不导入或执行实验。
+    失败抛AssertionError，文件/JSON解析错误直接传播，不写文件或打印。
+    """
     rows = json.loads((DIRECTORY/"catalog.json").read_text())
     assert isinstance(rows, list) and len(rows) == len(EXPECTED_SOURCES)
     assert sorted(row["source"] for row in rows) == sorted(EXPECTED_SOURCES)
@@ -74,16 +80,20 @@ def validate_catalog():
 
 
 class CatalogTests(unittest.TestCase):
+    """核对目录契约及模块导入无训练/线程/输出副作用，不代替逐命令数值验收。"""
     def test_all_35_source_mappings_and_real_focus(self):
+        # 用独立35篇路径清单防止catalog漏项却通过自遍历测试；无返回值。
         validate_catalog()
 
     def test_declared_reading_and_shared_counts(self):
+        # 核对1条reading、0条shared和34个不同非空命令，避免重复挂页凑覆盖。
         rows = validate_catalog()
         self.assertEqual(sum(r["kind"] == "reading" for r in rows), 1)
         self.assertEqual(sum(r["kind"] == "shared" for r in rows), 0)
         self.assertEqual(len({tuple(r["argv"]) for r in rows if r["argv"]}), 34)
 
     def test_imports_do_not_change_rng_threads_or_print(self):
+        # 新Python进程导入8个模块，捕获双流并比较RNG/线程数；返回码须为0。
         # 全新进程，确保不是重复import命中sys.modules而漏掉模块初始化副作用。
         code = '''
 import contextlib, importlib, io

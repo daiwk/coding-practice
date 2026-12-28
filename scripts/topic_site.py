@@ -1,7 +1,8 @@
 """Render the code directory and permanent topic pages from validated catalogs."""
+import ast
 import html
 import json
-from topic_catalog import GROUPS, command, mapping, search_text
+from topic_catalog import GROUPS, command, mapping, search_text, locate
 from site_syntax import highlight_blocks, source_code
 
 E = html.escape
@@ -10,6 +11,11 @@ KINDS = {'runnable': '独立入口', 'shared': '共用实现', 'reading': '阅�
 
 
 def document(title, body, prefix='', source=''):
+    """返回站点公共 HTML 外壳；title/source 转义，body 须已是可信渲染片段。
+
+    prefix 是页面目录回到发布根的相对前缀；source 非空时记录原文件相对地址，
+    让检查器从当前页定位原文并核对完整文本，不把专题的两层目录误当源码目录。
+    """
     return f'''<!doctype html>
 <html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="按原站知识点查代码、定位函数，在本地运行并核对结果。"><title>{E(title)} · coding-practice</title><link rel="stylesheet" href="{prefix}assets/directory.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}assets/directory.js"></script><script defer src="{prefix}interview/assets/code-reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header class="directory-header"><a class="brand" href="{prefix}index.html">coding-practice<span>知识点代码目录</span></a><nav aria-label="主导航"><a href="{prefix}index.html#library">找代码</a><a href="{prefix}index.html#legacy">已有实验</a><a href="{prefix}interview/GUIDE.md.html">运行说明</a><a href="{BASE}">知识主站 ↗</a></nav></header>
@@ -17,6 +23,12 @@ def document(title, body, prefix='', source=''):
 
 
 def directory(rows, missing, index, legacy, prefix=''):
+    """将已校验记录渲染为含六组表格的完整目录字符串，不读写文件。
+
+    rows/index 来自 load，legacy 为旧练习字典列表；missing 保留在接口中，
+    当前空分类提示按实际 rows 决定。prefix 为根页的空串或旧入口的 ../。
+    所有记录先静态写入 DOM，data-search 提供前端筛选；无 JS 也能访问链接。
+    """
     groups = []
     options = ''.join(f'<option value="{key}">{label}</option>' for key, label in GROUPS.items())
     for group, label in GROUPS.items():
@@ -51,7 +63,28 @@ python scripts/topics.py run &lt;id&gt;</code></pre><p>run 会显示原文、实
     return document('知识点代码目录', highlight_blocks(body), prefix)
 
 
+def rope_reference(file, root, prefix):
+    """为 RoPE 示例及其共用文件返回 rotate 源码链接，其他文件返回空串。
+
+    file 为仓库相对路径，root 是源码根 Path，prefix 从当前页面回到发布根。
+    行号由真实 AST 定位；函数位置改变后，重新构建即可刷新链接。
+    """
+    helper = 'interview/foundations/attention_lab.py'
+    if file not in ('examples/foundations/attention.py', helper):
+        return ''
+    start, end = locate(ast.parse((root / helper).read_text(encoding='utf-8')), 'rotate')
+    return (f'<p class="rope-helper">阅读示例调用的通用旋转函数：'
+            f'<a href="{prefix}{helper}.html#L{start}"><code>rotate(x, positions, theta)</code>'
+            f' · L{start}–{end}</a>。输入布局、配对方式与旋转步骤见函数注释。</p>')
+
+
 def topic(row, rows, root):
+    """返回一条记录的完整专题 HTML；root 是源码所属仓库根 Path。
+
+    reading 只展示边界和来源；可运行项读 row.file 的整份 UTF-8 源码，
+    不按 start/end 裁剪，行号仅用于聚焦。命令只展示，不执行。
+    rows 用于链接共用文件或来源相关的专题；文件读取错误直接向上传播。
+    """
     prefix = '../../'
     ident = row['id']
     origin = f'<a href="{E(row["origin"])}">{E(row["title"])} ↗</a>'
@@ -59,6 +92,7 @@ def topic(row, rows, root):
     if row['kind'] == 'reading':
         body += f'<p class="reading-note">阅读说明：{E(row["note"])}</p><p>原文：{origin}</p>'
         return document(row['title'], body, prefix)
+    body += rope_reference(row['file'], root, prefix)
     dependency = '、'.join(row['dependencies']) or '未发现第三方 import（Python 标准库）'
     body += f'''<div class="topic-meta"><p>原文：{origin}</p><p>原站分类：{E(row['lecture']['track_title'])} / {E(row['lecture']['section'])}</p><p>{KINDS[row['kind']]} · Python ≥3.10 · 静态依赖：{E(dependency)}。可选依赖与安装前提请同时核对源码注释。</p></div>
 <section id="run-example" class="topic-run" aria-labelledby="run-title"><h2 id="run-title">本地运行</h2><p>从仓库根目录执行；使用已激活的 Python 环境。<a href="../../interview/GUIDE.md.html">首次运行与依赖安装</a></p><pre><code class="language-bash">{E(command(row))}</code></pre><p><strong>预期结果：</strong>{E(row['expect'])}</p><p><strong>对照与边界：</strong>{E(row['note'])}</p></section>
@@ -73,6 +107,7 @@ def topic(row, rows, root):
 
 
 def artifacts(rows, missing, index, root, legacy):
+    """返回 {发布根相对路径: 文本}，含双首页、JSON 映射及每条专题；不写磁盘。"""
     result = {'index.html': directory(rows, missing, index, legacy),
               'interview/index.html': directory(rows, missing, index, legacy, '../'),
               'topic-map.json': json.dumps(mapping(rows, missing, index), ensure_ascii=False, indent=2) + '\n'}

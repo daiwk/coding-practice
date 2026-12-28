@@ -8,7 +8,14 @@ import torch
 
 
 def roofline(flops, traffic_bytes, peak_flops_s, bandwidth_bytes_s):
-    """FMA 按 2 FLOP；traffic 是所选 HBM 层级总读写，不是权重文件大小。"""
+    """用四个有限正标量求理想吞吐边界，非法值抛 ValueError。
+
+    flops 是一次工作总浮点操作数，FMA计2；traffic_bytes 是该工作在HBM的
+    总读写B，不是权重文件大小；peak_flops_s 与 bandwidth_bytes_s 分别为
+    对应精度峰值FLOP/s、HBM带宽B/s。返回字典：intensity_flop_per_byte
+    为强度FLOP/B，lower_bound_s 为耗时下界秒，upper_bound_flops_s 为吞吐上界。
+    比如1e12 FLOP、20e9 B在600e12 FLOP/s、3e12 B/s下最多150e12 FLOP/s。
+    """
     if not all(math.isfinite(x) and x > 0 for x in
                (flops, traffic_bytes, peak_flops_s, bandwidth_bytes_s)):
         raise ValueError("工作量、流量、算力和带宽须为有限正数")
@@ -25,6 +32,9 @@ def occupancy(threads, registers, shared_bytes, *, sm_registers=65536,
 
     一个 block 的最后一个不满 warp 仍占一个 warp 槽位；不能只除线程数。
     registers 是每线程 32-bit 寄存器个数，shared_bytes 是每 block 字节数。
+    threads 是正整数block线程数，shared_bytes 可为0；sm_* 指单SM资源上限：
+    寄存器个数、共享B、线程数、warp数和block数。返回(block驻留数,占用率)，
+    资源装不下一个block时返回(0,0)，而不是报OOM或预测实际执行速度。
     """
     if threads <= 0 or registers <= 0 or shared_bytes < 0:
         raise ValueError("线程/寄存器须正，shared 不得负")
@@ -42,6 +52,9 @@ def access_layout(word_addresses):
 
     shared 同地址广播只服务一次；同 bank 的不同 word 才冲突。
     sector 是全局内存模型，bank 是共享内存模型，二者不能混成一个指标。
+    word_addresses 为非空非负整数列表，元素是word下标，不是字节地址；通常32项，
+    函数不强制长度32。返回(覆盖sector个数,单bank不同word最大个数)两个整数。
+    [0]*32只读同一word，可广播，因此bank重数是1而非32；空/负地址抛 ValueError。
     """
     if not word_addresses or any(a < 0 for a in word_addresses):
         raise ValueError("需要非负 word 地址")
@@ -57,6 +70,9 @@ def tiled_gemm(a, b, tile=3):
 
     返回模型化的 A/B 读入元素数：假设每个输出 tile 内的 A/B 小块只读一次。
     CPU 切片可能共享存储，实际 CPU/GPU 缓存流量均不能由这个计数推出。
+    a/b 为同设备同浮点dtype的二维张量，M/N为输出行列，K为公共归约维；
+    tile 为正整数，各维不必整除它。返回(out[M,N], reads整数)，out沿用a的
+    dtype/device，reads只数A/B输入元素，不含C写出。示例[7,9]@[9,5]输出[7,5]。
     """
     if tile <= 0 or a.ndim != 2 or b.ndim != 2 or a.shape[1] != b.shape[0]:
         raise ValueError("tile 须正且矩阵归约维须匹配")
@@ -68,6 +84,8 @@ def tiled_gemm(a, b, tile=3):
         for j in range(0, n, tile):
             for z in range(0, k, tile):
                 aa, bb = a[i:i+tile, z:z+tile], b[z:z+tile, j:j+tile]
+                # 尾块实际宽度记作 mt/nt/kt：[mt,kt]@[kt,nt] -> [mt,nt]。
+                # 一个输出块必须累加所有K段；写成“=”会只留下最后一段贡献。
                 out[i:i+tile, j:j+tile] += aa @ bb
                 reads += aa.numel() + bb.numel()
     return out, reads
@@ -78,6 +96,9 @@ def fusion_reference(x):
 
     PyTorch eager 表达式也会创建中间张量，不能称为已融合 kernel。
     标量循环仅说明局部中间量可不写入整张量；流量为无缓存/无 spill 模型。
+    x 是一维CPU浮点张量[N]；返回(eager[N],流量字典)，张量保持dtype，
+    separate_model_bytes/fused_model_bytes 是三次读写/一次读写的模型B数。
+    标量路径用tolist构建CPU对照并断言一致，不是任意设备的融合算子接口。
     """
     first = x + 1
     second = first.square()
@@ -96,6 +117,12 @@ def online_attention(q, k, v, block=3, *, causal=False, q_start=0,
     用 exp2，因此分数必须乘 log2(e)。threshold_bits>0 模拟 FA4 延迟
     重缩放这一项原理，不实现 Blackwell TMEM、软件指数近似或 GPU kernel。
     q_start 是本地 Q 在全局序列的起点，CP 因果 mask 必须用全局位置。
+    三个入参是CPU同浮点dtype二维张量；Tq/Tk为query/key数，D>0为Q/K头宽，
+    Dv为value宽，Tk非零。block为正整数KV块长；block_order可给所有块的
+    起始下标排列，必须完整且不重复；causal=False不作位置屏蔽。
+    threshold_bits限[0,32]，0表示每遇更大最大值都修正，8允许基准落后8bit。
+    返回(output[Tq,Dv], corrections整数)，后者是各行非首次重缩放次数之和，
+    不是块数；非法布局或某行最终无可见key抛 ValueError。
     """
     if (block <= 0 or threshold_bits < 0 or not math.isfinite(threshold_bits)
             or threshold_bits > 32 or q_start < 0):
@@ -109,11 +136,15 @@ def online_attention(q, k, v, block=3, *, causal=False, q_start=0,
     a = q.new_full((len(q),), -torch.inf)
     denom = q.new_zeros(len(q))
     numer = q.new_zeros((len(q), v.shape[1]))
+    # a/denom为[Tq]；numer为[Tq,Dv]。不存全局[Tq,Tk]分数矩阵。
     corrections = 0
     for start in order:
         end = min(start + block, len(k))
         scores = (q @ k[start:end].T) * (math.log2(math.e) / math.sqrt(q.shape[1]))
+        # 当前实际块长B<=block：scores[Tq,B]。转置只交换K块的序列/通道两维。
         if causal:
+            # [1,B]的key绝对位置 <= [Tq,1]的query绝对位置，广播成[Tq,B]。
+            # True为可见，masked_fill取反填-inf，让不可见项的exp权重恰为0。
             visible = torch.arange(start, end)[None, :] <= (torch.arange(len(q)) + q_start)[:, None]
             scores = scores.masked_fill(~visible, -torch.inf)
         b = scores.max(dim=1).values
@@ -125,6 +156,8 @@ def online_attention(q, k, v, block=3, *, causal=False, q_start=0,
         safe = torch.where(torch.isfinite(new_a), new_a, torch.zeros_like(new_a))
         alpha = torch.where(torch.isfinite(a), torch.exp2(a - safe), torch.zeros_like(a))
         p = torch.exp2(scores - safe[:, None])
+        # p[Tq,B]沿key轴求和得到[Tq]；p@V块[B,Dv]得到[Tq,Dv]。
+        # alpha[Tq]须给分子加[:,None]才沿value通道广播；分子分母要同时换刻度。
         denom = denom * alpha + p.sum(dim=1)
         numer = numer * alpha[:, None] + p @ v[start:end]
         a = new_a
@@ -134,7 +167,12 @@ def online_attention(q, k, v, block=3, *, causal=False, q_start=0,
 
 
 def dense_attention(q, k, v, causal=False, q_start=0):
-    """只用于小输入对拍，完整分数表占 O(Tq*Tk)。"""
+    """小输入对照：CPU同dtype的q[Tq,D]、k[Tk,D]、v[Tk,Dv] -> [Tq,Dv]。
+
+    参数位置语义同online_attention，但直接物化[Tq,Tk]分数；softmax沿最后的
+    key轴归一化，每个query混合所有可见value。causal按q_start偏移屏蔽未来，
+    不校验形状/全屏蔽行，调用者须保证匹配且每行至少有一个可见key。
+    """
     scores = q @ k.T / math.sqrt(q.shape[1])
     if causal:
         mask = torch.arange(len(k))[None, :] > (torch.arange(len(q)) + q_start)[:, None]
@@ -143,6 +181,13 @@ def dense_attention(q, k, v, causal=False, q_start=0):
 
 
 def run(case):
+    """运行固定输入的CPU断言演示，返回可JSON化的结果字典，不打印。
+
+    case由CLI限定：roofline/occupancy/coalescing给出标量或布局指标；
+    tiling用FP64[7,9]@[9,5]返回shape、读取数和误差；fusion用16个元素；
+    attention/fa4用seed2027的三份FP64[9,4]返回误差与重缩放次数。
+    本函数把CPU线程设为1；任一对照不满足容差即AssertionError，不是性能测量。
+    """
     torch.set_num_threads(1)
     g = torch.Generator().manual_seed(2027)
     if case == "roofline":
@@ -186,6 +231,7 @@ def run(case):
 
 
 def main():
+    """解析必填--case，调用run并打印其JSON，返回None；非法case由argparse退出2。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["roofline", "occupancy", "coalescing", "tiling", "fusion", "attention", "fa4"], required=True)
     print(json.dumps(run(parser.parse_args().case), ensure_ascii=False, indent=2))

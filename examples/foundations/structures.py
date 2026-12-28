@@ -10,6 +10,12 @@ from ._runner import run
 
 
 def norm_demo():
+    """无形参：float64输入x形状[1,2]、数值[3,4]，核对RMSNorm值与输入梯度。
+
+    还检查LayerNorm/RMSNorm的平移差别及残差恒等路径。返回dict中
+    RMSNorm_3_4/LayerNorm_3_4/zero_sublayer_residual_gradient为1×2 float表，
+    eps为float；只用局部模块与autograd.grad，不打印或更新参数。
+    """
     x = torch.tensor([[3., 4.]], dtype=torch.float64, requires_grad=True)
     rms = RMSNorm(2).double()
     y = rms(x)
@@ -30,6 +36,12 @@ def norm_demo():
 
 
 def swiglu_demo():
+    """无形参：种子47构建D=6、F=16的块，只取其中三矩阵FFN对拍公式。
+
+    float64输入[1,6]投影gate/up为[1,16]，相乘后down回[1,6]；同时核对
+    输入梯度和等参数量。返回dict：D_F为2个int，两项参数量为int，
+    silu_negative_gate为float，output为1×6 float表；设置全局种子但不打印。
+    """
     torch.manual_seed(47)
     block = Block(ModelConfig(dim=6, heads=1, kv_heads=1, hidden_dim=16, layers=1)).double()
     x = torch.tensor([[1., -1., 2., -2., 3., -3.]], dtype=torch.float64, requires_grad=True)
@@ -55,14 +67,24 @@ def mla_outputs(qc, qr, latent, positional_key, wk, wv, allowed):
     qc=[H,T,Dk], qr=[H,T,Dr]，latent=[S,R]，wk=[H,R,Dk], wv=[H,R,Dv]。
     位置键 [S,Dr] 跨头共享，已经按各自位置旋转，不能连同内容吸收到固定 wk。
     显式版恢复 K/V；吸收版先把查询变成 [H,T,R]，再读 latent。
+
+    H头、T查询数、S历史键数、R压缩秩、Dk/Dr为内容/位置键宽、Dv值宽。
+    上述输入均同设备同浮点dtype；allowed为bool，可广播到[H,T,S]，
+    True可见且每行须至少一个键。函数未验证这些条件，空行softmax会NaN。
+    返回(full,absorbed)，两个Tensor均[H,T,Dv]，可对所有浮点输入求导，
+    不原地修改数据，也不把重建出的K/V保存成跨步缓存。
     """
     scale = math.sqrt(qc.shape[-1]+qr.shape[-1])
+    # 收缩R：共享内容latent[S,R]经每头上投影，恢复K=[H,S,Dk]、V=[H,S,Dv]。
     keys = torch.einsum("sr,hrd->hsd", latent, wk)
     values = torch.einsum("sr,hrv->hsv", latent, wv)
+    # 共享位置键[S,Dr]和每头查询[H,T,Dr]沿Dr点积，得[H,T,S]。
+    # 这个随位置旋转的分支单独加分，不能误吸收到内容wk的固定线性映射。
     positional = torch.einsum("htd,sd->hts", qr, positional_key)
     scores_full = (qc @ keys.transpose(-1, -2) + positional)/scale
     p = scores_full.masked_fill(~allowed, -torch.inf).softmax(-1)
     full = p @ values
+    # 改收缩次序：(Q Wkᵀ)[H,T,R]再乘Cᵀ[R,S]；分数仍为[H,T,S]。
     absorbed_q = torch.einsum("htd,hrd->htr", qc, wk)
     scores_small = (absorbed_q @ latent.T+positional)/scale
     p_small = scores_small.masked_fill(~allowed, -torch.inf).softmax(-1)
@@ -72,6 +94,13 @@ def mla_outputs(qc, qr, latent, positional_key, wk, wv, allowed):
 
 
 def mla_demo():
+    """无形参：种子53生成双精度H=2,T=S=3,Dk=Dv=4,R=Dr=2的MLA样本。
+
+    六输入形状逐项见shapes；位置路径插批轴后按BHTD旋转，不旋转内容latent。
+    核对两条路径的输出和六组梯度。返回dict：latent_shape_S_R为2个int，
+    output_shape_H_T_Dv为3个int，compressed_expanded_cache_elements为2个int，
+    output_max_error为float，scope为str；不打印、不测真实性能。
+    """
     g = torch.Generator().manual_seed(53)
     h, t, dk, dv, rank, dr = 2, 3, 4, 4, 2, 2
     shapes = [(h,t,dk), (h,t,dr), (t,rank), (t,dr), (h,rank,dk), (h,rank,dv)]

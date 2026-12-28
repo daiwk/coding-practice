@@ -12,7 +12,13 @@ import math
 
 
 def budget_curve(budget, q0=.3, qmax=.8, tau=500, tokens_per_second=50):
-    """预算单位token，tau也为token，除生成速率得到秒；只估计思考阶段。"""
+    """按显式假设返回预算对应的质量/时间字典，不是模型实测。
+
+    budget为非负整数token预算；q0/qmax是[0,1]内初始/渐近成功率且q0<=qmax；
+    tau为正有限token尺度，tokens_per_second为正有限token/秒速率。
+    返回assumed_success浮点概率与think_seconds秒数，不含prefill/排队/答案时间。
+    例如默认预算500得到约.61606与10秒；无生成、随机数或文件副作用。
+    """
     if (not isinstance(budget, int) or budget < 0 or not 0 <= q0 <= qmax <= 1 or
             not all(math.isfinite(x) and x > 0 for x in (tau, tokens_per_second))):
         raise ValueError("预算为非负整数，0<=q0<=qmax<=1，尺度/速率为正有限数")
@@ -26,6 +32,12 @@ def generation_budget(events, budget):
     每个'unit'代表一个教学token；'end'是显式结束事件，不占token。
     真实Qwen的聊天模板、思考关闭标记及最终答案预算需按具体checkpoint处理。
     此状态机不伪造特殊token或保证截断后仍有完整答案。
+
+    events是可迭代事件流（也可为生成器），budget为非负整数token数。
+    返回dict含used_tokens整数与finish_reason字符串：end表示看见结束事件，
+    length表示下一个unit会超预算，stream_exhausted表示事件流先耗尽。
+    会消费事件迭代器，包括触发length的那个unit；不打印或生成回答正文。
+    'end'先于预算判断，因此恰好用满后收到end仍是正常结束。
     """
     if not isinstance(budget, int) or budget < 0:
         raise ValueError("预算必须为非负整数")
@@ -46,6 +58,11 @@ def sample_video(duration_seconds, interval_seconds, tokens_per_frame):
 
     时间戳单位秒；整数下标乘间隔而非不断浮点相加，减少累计误差。
     视觉token仅计帧预算，不含时间戳、文本、动态裁图；不是Qwen处理器实现。
+
+    时长D为非负有限秒数，间隔为正有限秒数，单帧预算为正整数。
+    返回dict：timestamps_seconds为升序浮点/数值时间戳列表，frames为其长度，
+    visual_tokens_without_timestamps为帧数×单帧预算。D=10、间隔.5得到
+    0..9.5共20帧；D=0返回空列表。只计算时间轴，不读取或解码真实视频。
     """
     if (not math.isfinite(duration_seconds) or duration_seconds < 0 or
             not math.isfinite(interval_seconds) or interval_seconds <= 0 or
@@ -63,6 +80,13 @@ def audio_buffer(arrivals, initial_seconds):
     每段时间先消费缓冲，再加入新块；欠载量=max(0,间隔-B)。用事件到达时间
     可区分平均供给不足和网络抖动，平均rho>=1并不保证永不卡顿。初始缓冲
     是已经积累的音频，其采集/首声等待不在这段播放时间轴内。
+
+    arrivals可为按时间非递减的二元组迭代器；所有时间须有限，音频长度和
+    初始缓冲initial_seconds非负。返回dict：trace每个到达事件对应一个
+    {arrival_seconds,buffer_seconds}字典，final_buffer_seconds为最终音频秒数，
+    stall_seconds_before_last_arrival只累加最后到达前的墙钟欠载秒数，
+    first_underrun_seconds为首次欠载时刻或None。不模拟最后一块之后的播放，
+    不sleep、不输出音频；会消费传入迭代器。
     """
     if not math.isfinite(initial_seconds) or initial_seconds < 0:
         raise ValueError("初始缓冲为非负有限秒数")
@@ -78,6 +102,8 @@ def audio_buffer(arrivals, initial_seconds):
             stalled += gap
             if first is None:
                 first = previous + buffer
+        # buffer单位为“可播放音频秒”，delta是“墙钟秒”；按1倍速相减。
+        # 已经卡顿的时间不形成负债，故截到0后再加audio，不能把gap再减一次。
         buffer = max(0.0, buffer - delta) + audio
         trace.append({"arrival_seconds": arrival, "buffer_seconds": buffer})
         previous = arrival
@@ -87,6 +113,11 @@ def audio_buffer(arrivals, initial_seconds):
 
 @dataclass(frozen=True)
 class Task:
+    """一个不可变模拟任务：唯一名称name、非负工期seconds（墙钟秒）、前驱名称tuple。
+
+    dependencies不是子任务列表；其中所有任务完成才可开始。构造只保存字段，
+    任务图存在性、时长和环由schedule运行时校验，不启动真实worker。
+    """
     name: str
     seconds: float
     dependencies: tuple[str, ...] = ()
@@ -97,6 +128,12 @@ def schedule(tasks, workers):
 
     worker编号仅是模拟槽位，不创建真实代理/线程。固定时长、无失败重试，
     结果是该列表调度策略的工期而非任意DAG的最优解；输出start/end可核验。
+
+    tasks为支持len且可重复遍历的Task序列，workers为正整数槽数；任务名唯一、
+    工期有限非负、前驱名称须存在。返回dict：makespan_seconds为总完成时刻，
+    total_work_seconds为全部工期之和，schedule是按开工顺序的记录列表，
+    每条含task字符串、worker整数、start/end秒数。空图工期0，缺依赖或环
+    抛ValueError；不修改任务，不做真实并发、等待、网络调用或结果汇总。
     """
     by_name = {task.name: task for task in tasks}
     if (not isinstance(workers, int) or workers < 1 or len(by_name) != len(tasks) or
@@ -105,6 +142,8 @@ def schedule(tasks, workers):
         raise ValueError("任务名唯一、依赖存在、时长非负有限、worker数为正整数")
     remaining, finished = set(by_name), set()
     available, running, records = list(range(workers)), [], []
+    # available堆保存空闲槽编号；running堆存(完成时间,槽号,任务名)。
+    # finished只包含真正结束者，不把“已派发”误当成“依赖已满足”。
     clock = 0.0
     while remaining or running:
         ready = sorted(name for name in remaining if set(by_name[name].dependencies) <= finished)
@@ -127,6 +166,14 @@ def schedule(tasks, workers):
 
 
 def workflow_case(case):
+    """按case选择固定教学输入并返回实验字典，不打印；未知字符串抛ValueError。
+
+    budget用500-token假设曲线及3-token停止流，返回概率/秒数和两种停止子字典；
+    video用10秒/.5秒/256预算，返回采样字段与短事件覆盖bool；audio模拟20块
+    .4秒音频及等速对照，返回缓冲轨迹/欠载字段和供给比；swarm构造5节点图，
+    返回3-worker调度字段、serial_seconds=29与speedup=29/15。
+    全部只做确定性算例和断言，不调用Qwen/Kimi，也不真正播放或启动子代理。
+    """
     if case == "budget":
         curve = budget_curve(500)
         truncated = generation_budget(["unit"] * 4 + ["end"], 3)
@@ -167,6 +214,7 @@ def workflow_case(case):
 
 
 def main():
+    """解析--case并打印所选工作流实验的JSON；正常返回None，不写盘或调用服务。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["budget", "video", "audio", "swarm"], required=True)
     case = parser.parse_args().case

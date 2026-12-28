@@ -13,6 +13,11 @@ class CacheTerm:
     shared=True 表示跨这些层只存一份，不能再乘层数。fixed_bytes 是每个
     实际副本的固定状态，与 token 历史无关；metadata_bytes 为每个槽附加字节。
     调用者必须明确哪些张量在该项内，不能用一项代替整模型的所有状态。
+
+    name作为结果字典键须在同批唯一，layers是使用此类缓存的层数；
+    bytes_per_slot只计数据载荷，metadata_bytes另计每槽元数据。
+    compression=1不压缩，window=None不截断。对象不可变，构造时只保存
+    字段，数值合法性由cache_breakdown校验；这里并未分配真正的KV张量。
     """
 
     name: str
@@ -26,7 +31,15 @@ class CacheTerm:
 
 
 def cache_breakdown(tokens, concurrency, terms):
-    """按真实类别求和；并发请求不共享可变历史，层间共享仅作用于单请求内。"""
+    """汇总逻辑缓存；并发请求不共享可变历史，层间共享仅作用于单请求内。
+
+    tokens为每请求历史长度的非负整数，concurrency为等长并发请求正整数，
+    terms是可重复遍历且支持len的CacheTerm序列。名称重复、负字节数、
+    非正窗口/压缩因子等抛ValueError。返回dict：bytes_by_type映射类别名
+    到整数字节数，total_bytes为总字节数，MiB/GiB分别除2**20/2**30得到float。
+    例如2层、每槽10字节、压缩4、历史5需2×ceil(5/4)×10=40字节。
+    只做计算，不分配缓存、不修改terms，也不是包含模型权重的实测显存。
+    """
     if not isinstance(tokens, int) or not isinstance(concurrency, int) or tokens < 0 or concurrency < 1:
         raise ValueError("tokens 为非负整数，并发为正整数")
     if len({term.name for term in terms}) != len(terms):
@@ -42,6 +55,8 @@ def cache_breakdown(tokens, concurrency, terms):
         # 整数ceil不经浮点；余下1个token仍需完整的最后一个槽。
         slots = (visible + term.compression - 1) // term.compression
         copies = int(term.layers > 0) if term.shared else term.layers
+        # shared只消掉层数的重复；仍乘concurrency。fixed_bytes即使tokens=0
+        # 也按每副本保留；layers=0则不凭shared凭空造出一份缓存。
         result[term.name] = concurrency * copies * (
             term.fixed_bytes + slots * (term.bytes_per_slot + term.metadata_bytes))
     return {"bytes_by_type": result, "total_bytes": sum(result.values()),
@@ -54,6 +69,12 @@ def attention_budget(total_tokens, sequence_length, hidden_width):
     乘加按2 FLOPs记；QKᵀ、PV各占2DSH。这里按完整方阵计费，未利用
     因果三角形跳算，不含投影、FFN、反向或通信。实际分段剩余的短序列
     应单列，所以返回精确完整序列数/尾部，而不是把分数序列当成可执行batch。
+
+    三个参数均为正整数：D=总token数，S=满序列长度，H=所有查询头合计宽度。
+    返回dict[int]，full_sequences为D//S，tail_tokens为D%S，
+    forward_flops对短尾块单独算4H*tail²；approx_4DSH按连续近似4DSH计。
+    比如D=10,S=4,H=2产生2条满序列和2-token尾块，前者精算为288 FLOPs。
+    不执行注意力matmul、不测时间、不产生文件。
     """
     if any(not isinstance(x, int) or x <= 0 for x in
            (total_tokens, sequence_length, hidden_width)):
@@ -65,6 +86,13 @@ def attention_budget(total_tokens, sequence_length, hidden_width):
 
 
 def resource_case(case):
+    """按case字符串选固定教学账，返回带scope的可JSON序列化字典，不打印。
+
+    v4返回320MiB分类账及T17_bytes取整反例；v41仅计百万token全局KV项；
+    qwen3-next另返回长度翻倍后的MiB。前三者沿用cache_breakdown字段。
+    llama3返回S1024/S8192两个attention_budget子字典及ratio=8。
+    未知case抛ValueError；无输入张量，不验证模型质量或真实内存布局。
+    """
     if case == "v4":
         # 4倍/16倍与1KiB槽来自讲义的教学假设，不是CSA/HCA压缩器实现或真实层配置。
         terms = [CacheTerm("教学4倍层", 16, 1024, compression=4),
@@ -103,6 +131,7 @@ def resource_case(case):
 
 
 def main():
+    """解析必填--case，打印对应资源账JSON；无写盘副作用，正常返回None。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["v4", "v41", "qwen3-next", "llama3"], required=True)
     case = parser.parse_args().case

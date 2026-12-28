@@ -1,5 +1,7 @@
 'use strict';
-// Reuse the private Playwright/Chromium environment; no browser dependency ships.
+/* 源码阅读器验收：SITE_URL 指向生成预览站，SITE_PYTHON 指向已有站点依赖的解释器。
+   复用站外 PLAYWRIGHT_MODULE/CHROMIUM_EXECUTABLE；SCREENSHOT_DIR 可选写图。
+   本地读取原始文件作为逐字符基准，浏览器只展示/复制，不执行样例中的 Python。 */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,9 +10,12 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.SITE_URL || 'http://127.0.0.1:8000/coding-practice/';
 const root = path.resolve(__dirname, '..');
 let checks = 0;
+/** 断言布尔条件并累计成功数；异常交给入口输出和非零退出。 */
 function ok(value, message) { assert.ok(value, message); checks++; }
+/** 检查整页无水平溢出（CSS px，允许 1px 舍入）；不禁止源码块自身水平滚动。 */
 async function fits(page) { ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no page overflow: ' + page.url()); }
 
+// 桌面/两种手机宽度分别独立 context；剪贴板成功和拒绝两条路径都与原文件比较。
 (async () => {
   const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:['--no-sandbox']});
   const errors = [], bad = [];
@@ -69,6 +74,52 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
         ok(await page.locator('#source-code').textContent()===fs.readFileSync(path.join(root,file),'utf8'),'exact source: '+file);
         await fits(page);
       }
+      // 从真实目录进入 RoPE，再核对函数与通用 rotate 的当前位置；行号随源码生成。
+      const map = await (await page.request.get(base+'topic-map.json')).json();
+      const rope = map.topics.find(row=>row.id==='rope-position');
+      ok(Boolean(rope), 'RoPE has a real catalog record');
+      await page.goto(base);
+      await page.fill('#topic-search', 'rope-position');
+      await page.locator('[data-topic="rope-position"] .topic-title').click();
+      ok(page.url()===base+rope.topic, 'directory opens permanent RoPE topic');
+      const demoSource = fs.readFileSync(path.join(root,rope.file),'utf8');
+      const demoLine = demoSource.split('\n').findIndex(line=>line.startsWith('def rope_demo('))+1;
+      ok(rope.line_start===demoLine, 'RoPE mapping points to actual definition');
+      ok((await page.locator('#run-example').innerText()).includes('python -m examples.foundations.attention --case rope'), 'RoPE exact CLI');
+      await page.locator('#implementation a[href="#L'+demoLine+'"]').click();
+      ok(await page.locator('#L'+demoLine).evaluate(e=>e.matches(':target')), 'RoPE topic focus');
+      // 页面使用平滑滚动，等目标行真正进入视口后再截图，避免只核对 URL。
+      await page.waitForFunction(line => {
+        const rect = document.getElementById('L'+line).getBoundingClientRect();
+        return rect.top >= 0 && rect.top <= 80;
+      }, demoLine);
+      const visibleSource = await page.locator('#source-code').textContent();
+      for(const meaning of ['无外部形参','[B,H,T,D]=[1,1,1,4]','rotated_at_3','断言一','断言二','断言三'])
+        ok(visibleSource.includes(meaning), 'RoPE explanation preserved: '+meaning);
+      ok(await page.locator('#source-code .sd').count()>0, 'Chinese docstring highlighted');
+      await fits(page);
+      if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'rope-'+width+'.png')});
+      await page.locator('#implementation a[href$=".html#L'+demoLine+'"]').click();
+      ok(page.url()===base+rope.file+'.html#L'+demoLine, 'topic opens actual source definition');
+      ok(await page.locator('#source-code').textContent()===demoSource, 'RoPE source is complete');
+      await page.locator('[data-copy="source-code"]').click();
+      ok(await page.evaluate(()=>navigator.clipboard.readText())===demoSource, 'RoPE copy preserves comments');
+      ok(await (await page.request.get(base+rope.file)).text()===demoSource, 'RoPE raw download preserves comments');
+      const rotateFile = 'interview/foundations/attention_lab.py';
+      const rotateSource = fs.readFileSync(path.join(root,rotateFile),'utf8');
+      const rotateLine = rotateSource.split('\n').findIndex(line=>line.startsWith('def rotate('))+1;
+      await page.locator('.rope-helper a').click();
+      ok(page.url()===base+rotateFile+'.html#L'+rotateLine, 'source helper link uses actual rotate definition');
+      ok(await page.locator('#L'+rotateLine).evaluate(e=>e.matches(':target')), 'generic rotate actual line anchor');
+      ok((await page.locator('#source-code').textContent()).includes('输入输出均为[B,H,T,D]'), 'rotate axis contract visible');
+      await page.goto(base+rope.topic);
+      await page.locator('.rope-helper a').click();
+      ok(page.url()===base+rotateFile+'.html#L'+rotateLine, 'topic helper link uses actual rotate definition');
+      await page.waitForFunction(line => {
+        const rect = document.getElementById('L'+line).getBoundingClientRect();
+        return rect.top >= 0 && rect.top <= 80;
+      }, rotateLine);
+      await fits(page);
       await context.close();
     }
     const nojs = await browser.newContext({javaScriptEnabled:false});
@@ -76,6 +127,7 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
     ok(await p.locator('#source-code .kn').count()>0,'highlighting works without JS');
     ok(await p.locator('#run-example').isVisible(),'guide works without JS');
     await nojs.close();
+    // 只调用本仓库高亮器构造内存页面：未知语言的 script 必须显示为文字，不执行。
     const fixture = execFileSync(process.env.SITE_PYTHON || 'python', ['-c',
       'import sys; sys.path.insert(0,"scripts"); from site_syntax import highlight_blocks; print(highlight_blocks(\'<pre><code class="language-unknown-example">&lt;script&gt;window.injected=true&lt;/script&gt; &amp;\\n</code></pre>\'))'], {cwd:root,encoding:'utf8'});
     const escaped = await browser.newPage(); await escaped.setContent(fixture);

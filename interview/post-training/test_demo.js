@@ -1,8 +1,11 @@
 'use strict';
+/* 直接运行本文件：对固定标量结果、错误输入和DOM接线作断言，只读HTML并打印PASS。
+ * 这里不启动浏览器、不写文件，不能据此宣称真实浏览器布局或可访问性已验证。 */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {dpo,grpo,mount} = require('./demo.js');
+/** 比较两个number的绝对误差<1e-10，成功返回undefined，超差抛出断言错误。 */
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-10,`${a} != ${b}`);
 const a = dpo(-2,-3,0,.2);
 near(a.loss,.5981388693815918);near(a.chosenGrad,-.09003320053750442);
@@ -21,9 +24,12 @@ const nodes = {};
 for (const match of html.matchAll(/\bid="([^"]+)"[^>]*>/g)) {
   const value = match[0].match(/\bvalue="([^"]*)"/);
   nodes[match[1]] = {value:value?value[1]:'',textContent:'',handlers:{},
+    // 输入事件名字符串/回调函数，按类型保存一份回调并返回undefined；不模拟事件冒泡。
     addEventListener(type,fn){this.handlers[type]=fn;}};
 }
 let answer = 'a';
+// getElementById(id字符串)先断言节点存在再返回可写替身；querySelector忽略选择器，
+// 每次返回{value: answer}，让下方测试能切换答案a/b，不宣称完整CSS选择器已验证。
 mount({getElementById:id=>{assert.ok(nodes[id],`missing #${id}`);return nodes[id];},
   querySelector:()=>({value:answer})});
 assert.ok(nodes['dpo-output'].textContent.includes('0.5981388694'));

@@ -7,7 +7,12 @@ import torch
 
 
 def probability_tables(logits, temperature=1., top_k=None):
-    """返回原始模型概率和实际行为概率；温度/截断是采样规则，不是权重版本。"""
+    """从浮点logits[...,V]返回(raw,behavior)，二者均同形状同dtype。
+
+    最后一轴V是动作/词表，之前各轴是独立前缀；每行概率和为1。temperature
+    为有限正数，top_k为None或1～V整数；None不截断，否则只保留最大k项，
+    其他行为概率为0。温度/截断是采样规则而非权重版本；这里不采样动作。
+    """
     if temperature <= 0 or not math.isfinite(temperature):
         raise ValueError("temperature 须为有限正数")
     if top_k is not None and not 1 <= top_k <= logits.shape[-1]:
@@ -17,6 +22,8 @@ def probability_tables(logits, temperature=1., top_k=None):
     if top_k is not None:
         indices = transformed.topk(top_k, dim=-1).indices
         keep = torch.zeros_like(logits, dtype=torch.bool).scatter(-1, indices, True)
+        # indices[...,k]沿词表轴scatter成keep[...,V]；填-inf后softmax才会给零概率，
+        # 只把logit填0仍会保留非零概率，不能表示截断支持集。
         transformed = transformed.masked_fill(~keep, -torch.inf)
     return raw, transformed.softmax(-1)
 
@@ -26,8 +33,12 @@ def sampled_ratios(old_raw, behavior, current, actions):
 
     只有行为支持集内已采动作才能求比；截断丢掉的支持集不能靠有限权重补回。
     若拿全词表的 current/behavior，零分母可能造成无穷大，不能简单 clamp 掩盖。
+    old_raw/behavior/current为同浮点dtype概率表[N,V]，N为固定前缀数，V为词表；
+    actions为int64[N]已采动作号。返回三个[N]比值张量(current/old,old/behavior,
+    current/behavior)，不求均值。抽中动作在旧/行为表概率<=0时ValueError。
     """
     index = actions[:, None]
+    # [N]扩成[N,1]才能gather词表轴；取完squeeze回[N]，不把整个词表都做比值。
     p = behavior.gather(-1, index).squeeze(-1)
     q = old_raw.gather(-1, index).squeeze(-1)
     r = current.gather(-1, index).squeeze(-1)
@@ -37,13 +48,24 @@ def sampled_ratios(old_raw, behavior, current, actions):
 
 
 def pass_at_k(n, correct, k):
-    """有限采样集合的无放回估计；应逐题算再平均，不把题目池混为一个总体。"""
+    """单题n次采样有correct次成功，返回随机无放回选k次至少一次成功的float估计。
+
+    三者为整数，0<=correct<=n、1<=k<=n，否则ValueError；失败样本不足k时
+    必成功返回1，否则1-C(失败,k)/C(n,k)。应逐题算再平均，不把题目池混为一个总体。
+    """
     if not 0 <= correct <= n or not 1 <= k <= n:
         raise ValueError("需要 0<=correct<=n 且 1<=k<=n")
     return 1. if n - correct < k else 1 - math.comb(n-correct, k) / math.comb(n, k)
 
 
 def evaluation_experiment():
+    """无入参用两行FP64 logits[2,3]与动作[0,2]区分更新比和采样变换比。
+
+    温度.7/top2后，同版current/old仍为1，但current/behavior不为1；再造100/150
+    条记录看可用轨迹40/30，并对两题各4候选检查pass@1=.375/pass@2=2/3。
+    返回字典含长度2比值列表、支持集外计数2、有效条数、丢弃token数、pass指标和
+    best_of_n_success布尔反例；无模型训练/外部判题，不把固定例子当能力评估。
+    """
     logits = torch.tensor([[2., 1., 0.], [1., -.5, .2]], dtype=torch.float64)
     raw, behavior = probability_tables(logits, temperature=.7, top_k=2)
     # 完全相同的训练权重，尚未 optimizer.step，也可能与采样行为概率不一致。
@@ -55,6 +77,11 @@ def evaluation_experiment():
     assert int((behavior == 0).sum()) == 2
     # 同一批记录按完整条件逐条筛选，而不是把生成条数当成有效训练信号。
     def useful_records(count, stale):
+        """按整数count造格式/年龄/信息量/长度记录；stale开关令部分轨迹年龄3超阈值1。
+
+        返回(可用条数,超龄轨迹token总数)两个整数；长度与年龄有意相关，
+        因此丢弃并非独立抽样，不能简单把几个通过率相乘预测可用吞吐。
+        """
         records = [{"valid": i % 5 != 0, "age": 3 if stale and i % 5 in (1, 2) else 0,
                     "informative": i % 2 == 0, "length": 256 if i % 5 in (1, 2) else 32}
                    for i in range(count)]
@@ -85,6 +112,10 @@ def update_diagnostics(master, gradients, increments):
 
     increments 是已知优化器输出，不能从“梯度非零”推断最终参数一定变化。
     相同绝对步长在大权重附近可能小于半格，在小权重附近却能被表示。
+    master/gradients/increments为同形CPU浮点张量[*S]，本例FP32[4]；master是
+    有限主权重，increments是已算好的有符号更新量，gradients只供计数、不参与更新。
+    返回四个非零计数int及increment_in_local_bf16_ulps同形嵌套Python列表；
+    ulp是该BF16副本朝+inf相邻数间距。函数不原地改权重，也不推断更新的原因。
     """
     updated = master + increments
     before, after = master.bfloat16(), updated.bfloat16()
@@ -98,6 +129,12 @@ def update_diagnostics(master, gradients, increments):
 
 
 def updates_experiment():
+    """无入参用主权重[1,2,.01,.02]演示4种计数不等价，再比较小更新写回方式。
+
+    seed无关的固定CPU张量；更新量[0,-1e-4,-1e-4,1e-4]使计数为3/3/3/2；
+    另走[4,-3,2,-3]，累计路径12却净位移0。返回counts字典、位移标量、
+    FP32累加100次再转BF16和每次直接写BF16的权重float；不是遗忘或优化器优劣结论。
+    """
     master = torch.tensor([1., 2., .01, .02], dtype=torch.float32)
     grads = torch.tensor([1., 1., 1., 0.])
     increments = torch.tensor([0., -1e-4, -1e-4, 1e-4])
@@ -125,6 +162,10 @@ def batched_exchange(rounds, batch, *, interval_us=20, payload_bytes=131072,
     同一批等最后到达者，随后一次启动+总字节/有效带宽。每轮分摊服务时间
     和每轮从到达到返回的延迟不同；它们不能相加后再声称是库的实测延迟。
     只是 DeepEP 文中吞吐/低延迟取舍，不实现其 RDMA、NVSHMEM 或量化协议。
+    rounds/batch是正整数轮数/合批上限，interval_us为正到达间隔，payload_bytes
+    是单轮正字节数，latency_us为非负启动us，bandwidth_bytes_us为正B/us。
+    返回摊销服务/平均与最大响应us、完成轮数及groups列表；每组含轮号列表和
+    [start,end]服务区间。队列繁忙时还会等前一批完成，因此响应不等于分摊服务。
     """
     if min(rounds, batch, interval_us, payload_bytes, bandwidth_bytes_us) <= 0 or latency_us < 0:
         raise ValueError("队列参数非法")
@@ -144,6 +185,11 @@ def batched_exchange(rounds, batch, *, interval_us=20, payload_bytes=131072,
 
 
 def communication_experiment():
+    """无入参对比16轮、每轮128KiB/20us到达的单轮发送与4轮合批。
+
+    假定50GB/s和12us启动，断言服务摊销14.62144->5.62144us但平均响应增加；
+    返回one_round/four_rounds两份队列结果和scope说明字典，不调用真实DeepEP或测带宽。
+    """
     immediate, grouped = batched_exchange(16, 1), batched_exchange(16, 4)
     assert grouped["amortized_service_us"] < immediate["amortized_service_us"]
     assert grouped["mean_response_us"] > immediate["mean_response_us"]
@@ -154,6 +200,7 @@ def communication_experiment():
 
 
 def main():
+    """从--case选evaluation/updates/communication并打印JSON，返回None；CPU线程设1。"""
     torch.set_num_threads(1)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=["evaluation", "updates", "communication"], required=True)

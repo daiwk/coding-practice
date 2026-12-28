@@ -49,6 +49,13 @@ CATALOG = Path(__file__).with_name("catalog.json")
 
 
 def check_catalog(rows: list[dict]) -> dict:
+    """验证内存中的30条 catalog 记录，返回条目/唯一命令及三种 kind 的计数字典。
+
+    rows 来自本地 JSON 数组，每条含 source、file、argv、focus 等字段；
+    核对指定来源不重漏、命令是参数数组、文件存在、focus 真是函数/类，以及
+    同命令复用须标 shared。会 import 示例模块来取符号，但不运行其 main；
+    不修改 rows、不启动子进程。契约错误 ValueError，虚构 focus 可抛 AttributeError。
+    """
     fields = {"id", "source", "title", "kind", "file", "argv", "focus", "expect", "note"}
     if not isinstance(rows, list) or any(not isinstance(r, dict) or set(r) != fields for r in rows):
         raise ValueError("catalog 必须是完整记录的 JSON 数组")
@@ -98,6 +105,13 @@ def check_catalog(rows: list[dict]) -> dict:
 
 
 def run_catalog(rows: list[dict]) -> dict:
+    """先校验清单，再从仓库根逐条以 argv 数组启动子进程（不经过 shell）。
+
+    rows 的结构同 check_catalog；每条最多30秒，要求退出0且 stdout 为
+    非空 JSON 对象。返回计数字典加 results:[30]，每项含 id/status 与
+    output 或 error；reading 记 not_run，共享入口也各跑一次。
+    子进程失败/超时记入报告后继续，不改清单；校验失败直接抛异常。
+    """
     summary = check_catalog(rows)
     results = []
     for row in rows:
@@ -121,6 +135,12 @@ def run_catalog(rows: list[dict]) -> dict:
 
 
 def main() -> None:
+    """读取固定 catalog，打印逐条运行报告；--output 可另写独立 .json 文件。
+
+    无函数参数，默认仅 stdout；禁止覆盖 catalog、非 .json 路径转 argparse
+    错误。报告有失败时 SystemExit(1)，否则 None；会执行清单中的本地示例，
+    因而这不是用来运行未知外部清单的沙箱。
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="可选 JSON 验证报告路径，不覆盖源码")
     args = parser.parse_args()

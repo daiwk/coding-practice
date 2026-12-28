@@ -8,6 +8,13 @@ from topic_catalog import GROUPS, ROOT, command, load, mapping, search_text
 
 
 def main(argv=None):
+    """解析参数列表（None 表示进程 argv），查找/展示/校验目录或执行一条记录。
+
+    list 的词项取交集，export 打印 JSON；show/run 打印来源、命令及预期。
+    run 使用当前 Python 和字面 argv，cwd 固定仓库根，不经 shell 或安装依赖；
+    子进程可能产生其 CLI 约定的文件，返回它的退出码。普通成功返回 0，
+    目录/I/O/语法错误打印 stderr 并返回 2；参数错误由 argparse 抛 SystemExit。
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
     listing = sub.add_parser('list', help='按标题、路径、函数名搜索')

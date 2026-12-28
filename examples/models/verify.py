@@ -9,6 +9,14 @@ import sys
 
 
 def verify_catalog():
+    """读取同目录catalog，逐条校验实际file/focus并用当前解释器运行非空argv。
+
+    无参数；导入案例模块、从仓库根启动限时60秒的子进程，但不执行shell串。
+    返回dict包含summary与results：前者计passed/failed/unverified、记录数、
+    shared记录/实现数；后者每条含id/status，运行成功还含returncode、解析后
+    JSON output与stderr，运行失败则保留文本或error。空命令标unverified。
+    不打印或写文件；入口/映射不符直接抛错，超时和输出非JSON记为失败。
+    """
     root = Path(__file__).resolve().parents[2]
     catalog = json.loads(Path(__file__).with_name("catalog.json").read_text())
     results = []
@@ -41,6 +49,7 @@ def verify_catalog():
 
 
 def main():
+    """无自定义CLI参数，打印验证JSON；有失败时SystemExit(1)，否则SystemExit(0)。"""
     argparse.ArgumentParser(description=__doc__).parse_args()
     report = verify_catalog()
     print(json.dumps(report, ensure_ascii=False, indent=2))

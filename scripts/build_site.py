@@ -14,7 +14,7 @@ import markdown
 from example_catalog import EXAMPLES, SETUP, profile_for
 from site_syntax import LANGUAGES, highlight_blocks, source_code, stylesheet
 from topic_catalog import command, load as load_topics
-from topic_site import artifacts
+from topic_site import artifacts, rope_reference
 from generate_catalog import catalog as legacy_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,11 +24,12 @@ FORBIDDEN = re.compile(r"/(?:home|opt|mnt|root|Users|tmp)/|-----BEGIN (?:RSA |EC
 
 
 def slug(text, separator):
-    # GitHub-like CJK anchors used by the existing Chinese Markdown links.
+    """为 Markdown 标题生成小写锚点字符串；保留中文，去标点，空白换 separator。"""
     return re.sub(r"\s", separator, re.sub(r"[^\w\-\s]", "", text.lower())).strip(separator)
 
 
 def href_for_view(url):
+    """将本地文本文件链接加 .html，保留查询/锚点；外链和纯锚点原样返回。"""
     parsed = urlsplit(url)
     if parsed.scheme or parsed.netloc or not parsed.path:
         return url
@@ -39,13 +40,20 @@ def href_for_view(url):
 
 
 def rewrite(text):
+    """只改 HTML 的 a[href] 导航为阅读页链接，返回字符串，不改运行资源地址。"""
     def attr(m):
+        """处理一个正则匹配：属性先解实体再改 URL，最后转义并保留原引号。"""
         return m[1] + m[2] + html.escape(href_for_view(html.unescape(m[3])), quote=True) + m[2]
     # Only navigation links, never <link rel=stylesheet> / runtime resources.
     return re.sub(r"(<a\b[^>]*?\bhref\s*=\s*)([\"'])(.*?)(?:\2)", attr, text, flags=re.IGNORECASE)
 
 
 def source_path(rel):
+    """将白名单中的仓库相对路径变为真实文件 Path；非法或链接路径触发断言。
+
+    禁止绝对路径、..、隐藏分量及符号链接，避免发布目录越界或覆盖源码。
+    只检查文件和祖先，不读取内容。
+    """
     # Absolute manifest entries could otherwise make OUT / rel overwrite a source.
     assert isinstance(rel, str), "manifest path must be a string"
     path = Path(rel)
@@ -58,15 +66,26 @@ def source_path(rel):
 
 
 def wrapper(rel, body, raw):
+    """用导航和本地资源包装已渲染 body，返回完整阅读页 HTML 字符串。
+
+    rel 是仓库相对源文件名；阅读页与原文件同目录，raw 只取文件名作下载链接。
+    每层子目录增加一个 ../；body 是可信生成的 HTML，不在这里整段转义。
+    """
     depth = len(Path(rel).parts) - 1
     prefix = "../" * depth
     title = html.escape(rel)
     raw_url = html.escape(Path(raw).name)
     return f'''<!doctype html>
-<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}assets/directory.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}interview/assets/code-reader.js"></script></head><body><a class="skip" href="#main">跳到正文</a><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}index.html">coding-practice</a><a href="{prefix}index.html#library">知识点代码</a><a href="{prefix}interview/GUIDE.md.html">运行说明</a><a href="https://daiwk.github.io/collections/learning/llm-interview/index.html">知识主站 ↗</a><a href="{raw_url}" download>下载原始文件</a></nav><main id="main" class="doc-page"><p class="breadcrumb">文件 / {title}</p>{body}<footer><a href="{prefix}index.html">返回代码目录</a> · 下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
+<html lang="zh-CN" data-built="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Coding Practice</title><link rel="stylesheet" href="{prefix}assets/directory.css"><link rel="stylesheet" href="{prefix}interview/assets/syntax.css"><script defer src="{prefix}interview/assets/code-reader.js"></script></head><body><a class="skip" href="#main">跳到正文</a><nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="{prefix}index.html">coding-practice</a><a href="{prefix}index.html#library">知识点代码</a><a href="{prefix}interview/GUIDE.md.html">运行说明</a><a href="https://daiwk.github.io/collections/learning/llm-interview/index.html">知识主站 ↗</a><a href="{raw_url}" download>下载原始文件</a></nav><main id="main" class="doc-page"><p class="breadcrumb">文件 / {title}</p>{rope_reference(rel, ROOT, prefix)}{body}<footer><a href="{prefix}index.html">返回代码目录</a> · 下载代码后在本地按说明运行，不在浏览器执行。</footer></main></body></html>'''
 
 
 def run_panel(rel, topics=()):
+    """按仓库相对文件名生成运行说明 HTML，不执行其中命令。
+
+    topics 是 load 返回的记录序列：优先展示本文件的真实 argv、符号和行号；
+    包标记与闭包依赖只链接调用专题，不捏造 CLI。社招入口单独列 case，
+    其余旧文件回退到 example_catalog 的已知运行配置。相对链接从源文件目录起算。
+    """
     prefix = '../' * (len(Path(rel).parts) - 1)
     if rel == 'examples/interview_cases.py':
         from social_report import load_social
@@ -95,6 +114,13 @@ def run_panel(rel, topics=()):
 
 
 def build():
+    """在全新的仓库根 _site/ 写出白名单静态站，打印数量，返回 None。
+
+    先合并显式清单与 catalog 的 Python 闭包，逐文件校验路径/文本后再创建目录。
+    原始文本和高亮阅读页同时发布，另生成目录、专题、映射和逐资产 SHA256 清单。
+    不复制任意数据或安装依赖；拒绝已有输出、私密文本及意外路径碰撞。
+    断言、I/O 或渲染异常向上传播；写入阶段失败可能留下部分 _site，不自动回滚。
+    """
     manifest = json.loads((ROOT / "site-manifest.json").read_text())
     topics, missing, index = load_topics()
     files = list(manifest["files"])

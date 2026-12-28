@@ -9,6 +9,7 @@ from fractions import Fraction
 
 @dataclass(frozen=True)
 class Chunk:
+    """不可变候选片段：name 为唯一字符串名，tokens 为正整数成本，value 为非负整数效用。"""
     name: str
     tokens: int
     value: int
@@ -20,6 +21,9 @@ def pack_context(chunks, window, fixed, output):
     从大容量向小容量更新，保证一块不能在同一轮反复入选。若改成升序，
     会变成可无限重复取同一段落的完全背包。固定约束和输出预留不参与淘汰。
     时间 O(片段数×剩余 token)，这里小输入可以用精确解而非按价值贪心。
+    chunks 为 Chunk 列表；window/fixed/output 是非负整数 token 预算。
+    例如 14-3-3=8 可选两块各 4 token；返回 chosen 字符串列表（按原片段顺序）、
+    整数 value/input_tokens/reserved_output/free。重复名称或固定开销超窗抛 ValueError。
     """
     if any(type(n) is not int or n < 0 for n in (window, fixed, output)):
         raise ValueError("nonnegative_budget")
@@ -45,6 +49,11 @@ def pack_context(chunks, window, fixed, output):
 
 @dataclass(frozen=True)
 class Memory:
+    """不可变事实记录：user/subject 隔离归属和事实键，value/source 为内容与来源字符串。
+
+    at 是生效的模拟天数，ttl 是有效天数；例如 at=9、ttl=1 仅在 [9,10) 可用。
+    此数据类只存字段，时效和来源筛选由 recall 执行，不代表一次动作的授权。
+    """
     user: str
     subject: str
     value: str
@@ -58,6 +67,8 @@ def recall(memories, user, subject, now):
 
     半开有效期 [at, at+ttl)，恰好到期必须重查。未来写入不能泄漏给过去的回放。
     源记录不删除，但新版本覆盖旧值；偏好不能替代一次提交授权。
+    memories 为 Memory 列表，user/subject 为字符串，now 为同单位时刻；
+    返回最新仍有效的原 Memory 对象或 None，不改列表；生效时间同分保留先出现者。
     """
     valid = [m for m in memories if m.user == user and m.subject == subject and
              m.at <= now < m.at + m.ttl]
@@ -65,7 +76,12 @@ def recall(memories, user, subject, now):
 
 
 def utility_score(prior, weight, feedback):
-    """Leto 页的平滑反馈均值；反馈是代理信号，不是单条记忆的因果贡献。"""
+    """用 prior∈[0,1]、正 weight 和 0/1 整数反馈列表计算精确 Fraction 分数。
+
+    初始预测视为 weight 次观察，分母为 weight+反馈数；例如 .8、2、[1,0,0]
+    得 (1.6+1)/5=13/25。用字符串转 Fraction 避免 .6 阈值的二进制误差。
+    非法范围抛 ValueError；反馈是代理信号，不是单条记忆的因果贡献。
+    """
     prior, weight = Fraction(str(prior)), Fraction(str(weight))
     if not 0 <= prior <= 1 or weight <= 0 or any(type(x) is not int or x not in (0, 1) for x in feedback):
         raise ValueError("utility_inputs")
@@ -73,6 +89,11 @@ def utility_score(prior, weight, feedback):
 
 
 def paired_utility(without, with_memory):
+    """比较两个非空等长 0/1 整数列表，同一位置必须代表同一冻结任务。
+
+    返回 helped/hurt 两个整数及 float net；[0,1]→[1,0] 为挽回1、误导1、
+    净差0。分母是所有任务数，含两路结果相同的任务；长度/值不合抛 ValueError。
+    """
     if not without or len(without) != len(with_memory):
         raise ValueError("paired_nonempty")
     if any(type(x) is not int or x not in (0, 1) for x in [*without, *with_memory]):
@@ -87,13 +108,20 @@ def check_claim(claim, citations, observed, documents):
 
     每个证据有 doc_id、段落号、年份及字段；仅“拿到了相关文档”不算支持主张。
     这里要求至少一个已读段落在所有主张字段上相同，未知引用不参与证明。
+    claim 是字段→目标值字典；citations 是引用 ID 列表，observed 是已读 ID 集合，
+    documents 是 ID→事实字典。返回 bool，不修改输入；如 year=2026 不能由
+    仅含 year=2025 的已读段落证明，未读但实际存在的引用同样不能证明。
+    调用者应给非空 claim；此简化器不另做 schema 校验，空字典的 all() 会恒真。
     """
     return any(ref in observed and ref in documents and
                all(documents[ref].get(k) == v for k, v in claim.items()) for ref in citations)
 
 
 class _Node:
+    """链表节点保存可哈希 key、任意 value 及 prev/next 节点引用；哨兵不放入哈希表。"""
+
     def __init__(self, key=None, value=None):
+        """建一个前后都指向自身的孤立节点；默认 None/None 用来构造环形哨兵。"""
         self.key, self.value = key, value
         self.prev = self.next = self
 
@@ -106,26 +134,31 @@ class LRU:
     """
 
     def __init__(self, capacity):
+        """以非负整数容量建空缓存；nodes 为 key→节点字典，root 哨兵构成空环。"""
         if type(capacity) is not int or capacity < 0:
             raise ValueError("capacity")
         self.capacity, self.nodes, self.root = capacity, {}, _Node()
 
     def _unlink(self, node):
+        """把环内非哨兵节点的两侧接起来，不改其值/索引；调用者随后移尾或删除。"""
         node.prev.next = node.next
         node.next.prev = node.prev
 
     def _append(self, node):
+        """将已摘链或新建节点插到 root 前即 MRU 端；同时更新四个方向的连接。"""
         tail = self.root.prev
         tail.next, node.prev = node, tail
         node.next, self.root.prev = self.root, node
 
     def get(self, key):
+        """命中则将该 key 移到最新端并返回原 value；缺失抛 KeyError，不以 None 当缺失。"""
         node = self.nodes[key]
         self._unlink(node)
         self._append(node)
         return node.value
 
     def put(self, key, value):
+        """插入/更新并移尾，超容量只淘汰头节点，返回 None；容量0时新项立即淘汰。"""
         if key in self.nodes:
             node = self.nodes[key]
             node.value = value
@@ -140,7 +173,7 @@ class LRU:
             del self.nodes[oldest.key]
 
     def keys(self):
-        """调试遍历 O(n)，不把遍历放进 get/put 的 O(1) 路径。"""
+        """返回由最旧到最新的 key 列表，空缓存为 []；调试遍历 O(n)，不改变新近顺序。"""
         out, node = [], self.root.next
         while node is not self.root:
             out.append(node.key)
@@ -149,7 +182,12 @@ class LRU:
 
 
 def load_skill(catalog, name, grants):
-    """以本地字典模拟先元数据后正文；选择技能不会授予新的执行能力。"""
+    """按字符串 name 选择目录项，返回 {body:str,tokens:int}，不实际执行技能。
+
+    catalog 为名称→元数据字典，含 meta_tokens/body_tokens/body/requires；
+    grants 为宿主能力名集合。tokens=全目录元数据成本+所选正文成本，如 4+20=24。
+    未知技能抛 ValueError，所需权限非 grants 子集抛 PermissionError；加载不授予能力。
+    """
     if name not in catalog:
         raise ValueError("unknown_skill")
     skill = catalog[name]

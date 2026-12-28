@@ -21,6 +21,11 @@ CPU_WHEEL_FALLBACK = ('python -m pip install '
 
 
 def example(title, commands, expected, doc, dependency='torch', note=''):
+    """将旧示例元数据封为字典；commands 是命令字符串列表，doc 相对仓库根。
+
+    其余参数为标题、结果判据、依赖类别和边界说明字符串。这里只保存引用，
+    不校验/复制 commands，也不安装 dependency 或执行命令。
+    """
     return dict(title=title, commands=commands, expected=expected, doc=doc, dependency=dependency, note=note)
 
 
@@ -110,6 +115,11 @@ EXACT = {
 
 
 def profile_for(rel):
+    """把仓库相对文件名映射为 EXAMPLES 的配置键，未匹配时返回 build。
+
+    精确映射优先，再看配置/数据目录、shell、各旧模块 JS 与 Python 路径。
+    用真实调用者解释库文件，不表示该文件自身有可执行 main；不访问磁盘。
+    """
     if rel in EXACT:
         return EXACT[rel]
     if rel.startswith('configs/'):

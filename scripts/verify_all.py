@@ -17,6 +17,14 @@ from topic_catalog import ROOT, load
 
 
 def main():
+    """读取 CLI，在当前 CPU 解释器下逐文章执行 argv 并汇总，返回 0 或 1。
+
+    输入来自严格 catalog、七种社招 case 和六组测试；可选参数追加组验证器/旧回归。
+    共享命令也逐记录执行，不去重。每条命令 cwd 为仓库根，超时 1800 秒，
+    stdout/stderr 写权限 0700 的新临时证据目录；子进程可写各自约定的实验产物。
+    超时记 -1 并继续，最终写含环境、命令、日志名、退出码的 results.json 并打印位置。
+    不安装依赖；目录错误或无法启动进程等未捕获异常直接向上传播。
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--legacy', action='store_true', help='另跑旧模块全部文档命令及扩展回归')
     parser.add_argument('--group-verifiers', action='store_true', help='另跑各组 README 验证器及补充实验')

@@ -2,7 +2,9 @@
 BASE = "https://daiwk.github.io/collections/learning/llm-interview/"
 SOURCE = BASE + "deep-dives.html"
 
-# id、目录名、标题、页面路径、现有实验命令、下一步作业。
+# 按教学顺序列出六元组：(章节ID, 目录名, 标题, 相对页面路径, 命令, 作业)。
+# 页面路径相对BASE；命令是供目录生成器展示的文本，导入时不会执行。
+# scripts/generate_catalog.py读取这些字段生成章节说明；本表不保存运行结果。
 CHAPTERS = [
     ("B1", "b01_attention", "Transformer 与手写注意力",
      "algorithm/01-transformer/deep-dives/transformer-attention.html",
