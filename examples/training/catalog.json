@@ -1,0 +1,510 @@
+[
+  {
+    "id": "gpu-roofline",
+    "source": "training/gpu-kernels/gpu-roofline.html",
+    "title": "Roofline 与算术强度",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "roofline"
+    ],
+    "focus": "roofline",
+    "expect": "150e12 FLOP/s；下界 6.6666667 ms",
+    "note": "原理模型：1 TFLOP/20 GB，FMA=2 FLOP，GB/TB 为十进制，未测 GPU。"
+  },
+  {
+    "id": "fsdp-zero-sharding",
+    "source": "training/distributed-training/fsdp-zero-sharding.html",
+    "title": "ZeRO 与 FSDP：模型状态分片",
+    "kind": "runnable",
+    "file": "examples/training/distributed.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.distributed",
+      "--case",
+      "sharding"
+    ],
+    "focus": "sharded_adam",
+    "expect": "两 rank 各4参数、8个Adam矩元素；更新对全量Adam最大误差<1e-12",
+    "note": "手写全分片语义验证而非FSDP运行时；参数AG、梯度RS后按全局12元素归一化。"
+  },
+  {
+    "id": "diagnose-gpu-step",
+    "source": "practice/design-debug/diagnose-gpu-step.html",
+    "title": "诊断题 · GPU 慢了还是等得更久",
+    "kind": "runnable",
+    "file": "examples/training/schedules.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.schedules",
+      "--case",
+      "diagnose"
+    ],
+    "focus": "collective_arrival",
+    "expect": "原始结束180ms；半通信170ms；修复晚到rank后130ms",
+    "note": "事件模拟：rank0的70ms collective里50ms在等rank1，不能直接归因于网络。"
+  },
+  {
+    "id": "rl-systems-and-experiments",
+    "source": "training/training-systems/deep-dives/rl-systems-and-experiments.html",
+    "title": "强化学习训练诊断：更新稀疏、遗忘与异步系统",
+    "kind": "runnable",
+    "file": "examples/training/rl_systems.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.rl_systems",
+      "--case",
+      "updates"
+    ],
+    "focus": "update_diagnostics",
+    "expect": "梯度/步长/主权重/副本非零计数=3/3/3/2；路径12、净位移0",
+    "note": "CPU数值参考只诊断BF16可见性和抵消，不从参数变化比例推断遗忘或能力。"
+  },
+  {
+    "id": "rl-training-evaluation",
+    "source": "training/training-systems/deep-dives/rl-training-evaluation.html",
+    "title": "训练系统与评测诊断",
+    "kind": "runnable",
+    "file": "examples/training/rl_systems.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.rl_systems",
+      "--case",
+      "evaluation"
+    ],
+    "focus": "evaluation_experiment",
+    "expect": "同版更新比全为1但行为比不为1；有效条数40→30；pass@1=.375、pass@2=2/3",
+    "note": "固定前缀概率和筛选记录实验；年龄与信息量相关，不能把过滤比例当独立概率相乘。"
+  },
+  {
+    "id": "gpu-warp-occupancy",
+    "source": "training/gpu-kernels/gpu-warp-occupancy.html",
+    "title": "Warp、SM 与 Occupancy",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "occupancy"
+    ],
+    "focus": "occupancy",
+    "expect": "每线程128/64寄存器时驻留block=2/4，占用率=.25/.5",
+    "note": "资源装箱模拟忽略分配粒度和SM分区；驻留warp不等于可发射warp或实测吞吐。"
+  },
+  {
+    "id": "gpu-memory-coalescing",
+    "source": "training/gpu-kernels/gpu-memory-coalescing.html",
+    "title": "Coalescing 与 Bank Conflict",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "coalescing"
+    ],
+    "focus": "access_layout",
+    "expect": "连续=(4sector,1bank重数)，stride32=(32,32)，padding33的bank重数=1",
+    "note": "地址布局模拟区分32B全局sector与4B共享bank；同地址广播不算32路冲突。"
+  },
+  {
+    "id": "gpu-gemm-tiling",
+    "source": "training/gpu-kernels/gpu-gemm-tiling.html",
+    "title": "GEMM Tiling 与数据复用",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "tiling"
+    ],
+    "focus": "tiled_gemm",
+    "expect": "7×9乘9×5对拍误差<1e-12；模型输入读261<朴素630元素",
+    "note": "实际CPU分块GEMM含尾块；261仅为块内复用模型，不是HBM计数器或Tensor Core实现。"
+  },
+  {
+    "id": "gpu-kernel-fusion",
+    "source": "training/gpu-kernels/gpu-kernel-fusion.html",
+    "title": "Kernel Fusion 与中间张量",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "fusion"
+    ],
+    "focus": "fusion_reference",
+    "expect": "两路径数值一致；分开/融合模型流量768/256 B",
+    "note": "CPU标量融合参考；PyTorch eager表达式仍创建中间量，未宣称生成真实GPU融合kernel。"
+  },
+  {
+    "id": "training-flashattention-io",
+    "source": "training/gpu-kernels/training-flashattention-io.html",
+    "title": "FlashAttention 与 Online Softmax",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "attention"
+    ],
+    "focus": "online_attention",
+    "expect": "因果attention对dense误差<1e-12；最大score tile27元素<完整81",
+    "note": "在线softmax的CPU数值参考；分子分母同步换刻度，未实现GPU反向或声称线性复杂度。"
+  },
+  {
+    "id": "gpu-profile-timeline",
+    "source": "training/gpu-kernels/gpu-profile-timeline.html",
+    "title": "GPU Profiling 与关键路径",
+    "kind": "runnable",
+    "file": "examples/training/schedules.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.schedules",
+      "--case",
+      "timeline"
+    ],
+    "focus": "interval_union",
+    "expect": "计算100ms与通信80ms重叠后并集120ms，不是180ms",
+    "note": "时间区间模拟；缩短非关键区间不一定缩短step，不代表Profiler硬件实测。"
+  },
+  {
+    "id": "ddp-gradient-buckets",
+    "source": "training/distributed-training/ddp-gradient-buckets.html",
+    "title": "DDP 与梯度 Bucket",
+    "kind": "runnable",
+    "file": "examples/training/schedules.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.schedules",
+      "--case",
+      "buckets"
+    ],
+    "focus": "bucket_schedule",
+    "expect": "小桶暴露尾部12ms、大桶42ms；高启动延迟时小桶反而更慢",
+    "note": "单通信流事件模拟，按payload有效B/ms建模；没有将模型输出当DDP/NCCL实测。"
+  },
+  {
+    "id": "distributed-training-memory",
+    "source": "training/distributed-training/deep-dives/distributed-training-memory.html",
+    "title": "分布式训练与显存预算",
+    "kind": "shared",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "memory"
+    ],
+    "focus": "memory_ledger",
+    "expect": "ZeRO0/1/2/3常驻112/38.5/26.25/14 GB；同刻峰值24GB",
+    "note": "复用旧estimate并新增dtype实数口径、存活区间反例；只覆盖深读页容量主线，非全部研究特性。"
+  },
+  {
+    "id": "training-collectives",
+    "source": "training/distributed-training/training-collectives.html",
+    "title": "NCCL Collective 与 Ring 估算",
+    "kind": "runnable",
+    "file": "examples/training/distributed.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.distributed",
+      "--case",
+      "collectives"
+    ],
+    "focus": "collective_semantics",
+    "expect": "两rank AR=[1,3,5,7]；RS后AG等于AR；A2A按源/目的正确重排",
+    "note": "真实CPU/Gloo通信不等于NCCL带宽；32B为理想两rank ring单rank发送量，不是收发总量。"
+  },
+  {
+    "id": "tensor-parallel-linear",
+    "source": "training/distributed-training/tensor-parallel-linear.html",
+    "title": "Tensor Parallel：列切与行切",
+    "kind": "runnable",
+    "file": "examples/training/distributed.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.distributed",
+      "--case",
+      "tensor"
+    ],
+    "focus": "tensor_parallel",
+    "expect": "列切+行切的输出、dX和两片dW均对拍，误差<1e-12",
+    "note": "真实Gloo归约前向输出和输入梯度；逐元素SiLU可本地算，跨通道激活不能直接照搬。"
+  },
+  {
+    "id": "pipeline-parallel-schedule",
+    "source": "training/distributed-training/pipeline-parallel-schedule.html",
+    "title": "Pipeline Parallel 与 1F1B",
+    "kind": "runnable",
+    "file": "examples/training/schedules.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.schedules",
+      "--case",
+      "pipeline"
+    ],
+    "focus": "one_f_one_b",
+    "expect": "4段8微批22ticks；1F1B激活峰值[4,3,2,1]、GPipe[8,8,8,8]；梯度误差<1e-12",
+    "note": "零通信、等速F/B的事件模拟并执行真实MLP反传；复用旧gpipe作基线，同次更新不换权重。"
+  },
+  {
+    "id": "sequence-parallel-activations",
+    "source": "training/distributed-training/sequence-parallel-activations.html",
+    "title": "Sequence Parallel 与激活布局",
+    "kind": "runnable",
+    "file": "examples/training/distributed.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.distributed",
+      "--case",
+      "sequence"
+    ],
+    "focus": "sequence_parallel",
+    "expect": "本地激活[3,4]占96 B、复制192 B；LN→AG→线性部分和→RS对拍通过",
+    "note": "真实CPU通信；LN需完整hidden，SP只去除适合逐token区域的复制，不等于全部激活减半。"
+  },
+  {
+    "id": "context-parallel-ring",
+    "source": "training/distributed-training/context-parallel-ring.html",
+    "title": "Context Parallel 与 Ring Attention",
+    "kind": "runnable",
+    "file": "examples/training/distributed.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.distributed",
+      "--case",
+      "context"
+    ],
+    "focus": "context_ring",
+    "expect": "每rank访问2个KV块；因果可见配对数[6,15]；输出误差<1e-12",
+    "note": "真实CPU P2P环与online softmax，未测计算通信重叠；mask用全局位置并处理全不可见块。"
+  },
+  {
+    "id": "expert-parallel-routing",
+    "source": "training/distributed-training/expert-parallel-routing.html",
+    "title": "Expert Parallel 与 AllToAll",
+    "kind": "runnable",
+    "file": "examples/training/distributed.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.distributed",
+      "--case",
+      "expert"
+    ],
+    "focus": "expert_dispatch",
+    "expect": "Top2分配[5,3,5,3]，16次无丢弃；A2A往返合并误差<1e-12",
+    "note": "真实变长CPU AllToAll；远端输入每rank64 B只计hidden，不含元数据、回传与反向。"
+  },
+  {
+    "id": "training-rank-topology",
+    "source": "training/distributed-training/training-rank-topology.html",
+    "title": "并行网格、Rank 映射与互联",
+    "kind": "runnable",
+    "file": "examples/training/schedules.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.schedules",
+      "--case",
+      "topology"
+    ],
+    "focus": "topology_groups",
+    "expect": "同一逻辑TP组，本地映射跨节点组0，交错物理映射跨节点组2",
+    "note": "拓扑排列模拟，不假装读取机器实际NVLink/NIC拓扑或预测具体扩展效率。"
+  },
+  {
+    "id": "training-memory-budget",
+    "source": "training/training-systems/training-memory-budget.html",
+    "title": "训练显存预算与 OOM",
+    "kind": "shared",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "memory"
+    ],
+    "focus": "live_peak",
+    "expect": "每参数16 B；ZeRO3常驻14GB但重叠峰值24GB，留1GB余量则不适配24GB卡",
+    "note": "复用旧estimate；生命周期预算非CUDA峰值实测，workspace不与激活同时存活不能机械相加。"
+  },
+  {
+    "id": "activation-recompute",
+    "source": "training/training-systems/activation-recompute.html",
+    "title": "Activation Checkpointing 与重计算",
+    "kind": "runnable",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "recompute"
+    ],
+    "focus": "recompute_trial",
+    "expect": "前向保存量4352→512 B；调用次数1→2；loss、dX、dW一致",
+    "note": "真实CPU autograd hooks测保存量，含重复存储引用，绝不等同峰值显存；段长12并非最优。"
+  },
+  {
+    "id": "training-mixed-precision",
+    "source": "training/training-systems/training-mixed-precision.html",
+    "title": "混合精度、Loss Scale 与溢出",
+    "kind": "runnable",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "precision"
+    ],
+    "focus": "low_precision_step",
+    "expect": "1e-8直接FP16为0、缩放后可见；裁剪后weight=.9；非有限梯度整步跳过",
+    "note": "CPU精度参考；先unscale再裁剪，未实现动态GradScaler增长和GPUFTZ/混合GEMM。"
+  },
+  {
+    "id": "training-compute-mfu",
+    "source": "training/training-systems/training-compute-mfu.html",
+    "title": "训练 FLOPs、MFU 与工期",
+    "kind": "shared",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "budget"
+    ],
+    "focus": "training_budget",
+    "expect": "7B/100B活跃训练4.050926天；有效吞吐反推MFU=.4",
+    "note": "6ND预算模拟只计主要dense矩阵，不含重算；有效token与padding、活跃期与墙钟需区分。"
+  },
+  {
+    "id": "training-input-pipeline",
+    "source": "training/training-systems/training-input-pipeline.html",
+    "title": "数据管线、Padding 与 Packing",
+    "kind": "runnable",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "input"
+    ],
+    "focus": "input_experiment",
+    "expect": "有效token11/处理15；正确mask均值对拍；串行64ms→预取46ms",
+    "note": "真实padding loss加单生产者预取事件模拟；未另造packing实现，边界语义由foundations专题承担。"
+  },
+  {
+    "id": "training-checkpoint-restart",
+    "source": "training/training-systems/training-checkpoint-restart.html",
+    "title": "分布式 Checkpoint、恢复与保存频率",
+    "kind": "runnable",
+    "file": "examples/training/restart.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.restart"
+    ],
+    "focus": "experiment",
+    "expect": "恢复后7步loss与权重逐位相同；step=11；残片和损坏分片拒绝；间隔48.9898分钟",
+    "note": "真实本地训练与两片发布模拟；只保证进程中断演练，不支持跨拓扑reshard、AMP和断电耐久性。"
+  },
+  {
+    "id": "training-flashattention3-pipeline",
+    "source": "training/recent-training-systems/training-flashattention3-pipeline.html",
+    "title": "FlashAttention-3 · 让搬运与计算接力",
+    "kind": "runnable",
+    "file": "examples/training/schedules.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.schedules",
+      "--case",
+      "async"
+    ],
+    "focus": "buffer_pipeline",
+    "expect": "8块单缓冲96us、双缓冲68us；每槽复用都在前次消费后",
+    "note": "FA3两资源流水原理模拟，不实现Hopper TMA/WGMMA、FP8和完整softmax交错，非论文跑分。"
+  },
+  {
+    "id": "training-deepep-communication",
+    "source": "training/recent-training-systems/training-deepep-communication.html",
+    "title": "DeepEP · 专家通信的两种节奏",
+    "kind": "runnable",
+    "file": "examples/training/rl_systems.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.rl_systems",
+      "--case",
+      "communication"
+    ],
+    "focus": "batched_exchange",
+    "expect": "单轮/四轮分摊服务14.62144/5.62144us，但四轮平均响应更高",
+    "note": "DeepEP通信节奏的队列模拟，50GB/s和12us是假定；不实现RDMA/NVSHMEM或声称库实测。"
+  },
+  {
+    "id": "training-flashattention4",
+    "source": "training/recent-training-systems/training-flashattention4.html",
+    "title": "FlashAttention-4 · 什么时候可以跳过重缩放",
+    "kind": "runnable",
+    "file": "examples/training/kernels.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.kernels",
+      "--case",
+      "fa4"
+    ],
+    "focus": "online_attention",
+    "expect": "阈值8bit与逐块重缩放均对dense误差<1e-12；修正行数不增加",
+    "note": "仅FA4延迟重缩放的CPU原理参考；exp2分数已换底，不实现TMEM/软件指数/Blackwell双CTA。"
+  },
+  {
+    "id": "design-training-budget",
+    "source": "practice/design-debug/design-training-budget.html",
+    "title": "系统设计题 · 训练预算与交付",
+    "kind": "shared",
+    "file": "examples/training/resources.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.training.resources",
+      "--case",
+      "budget"
+    ],
+    "focus": "budget_experiment",
+    "expect": "14B/1T、256卡、MFU35%、可用率92%工期39到40天，超过30天",
+    "note": "预算模拟与MFU页共用实现；可用率只扣一次，扩卡效率和交付质量仍须真实短跑验证。"
+  }
+]

@@ -72,8 +72,15 @@ def causal_mask(query_len, key_len, device, offset=0):
 
 
 def manual_attention(q, k, v, mask):
-    """显式实现 softmax(QK^T / sqrt(Dh) + mask)V，供数值/梯度对照。"""
+    """显式实现 softmax(QK^T / sqrt(Dh) + mask)V，供数值/梯度对照。
+
+    调用者保证每行至少有一个可见 key；TinyLM 的 causal_mask 保留自身位置。
+    这与支持全屏蔽空行的 interview.foundations.attention_lab 契约不同：
+    后者需要显式定义空行输出和梯度为零，不能直接交换两个参考实现。
+    """
+    # 独立分量点积的方差随 Dh 增长；除 sqrt(Dh) 而非 Dh，抑制 softmax 过早饱和。
     scores = (q @ k.transpose(-1, -2)) / math.sqrt(q.size(-1))
+    # 必须先遮分数再归一化；事后把概率清零会改变行和，也会丢失正确梯度。
     scores = scores.masked_fill(~mask, float("-inf"))
     return scores.softmax(-1) @ v
 

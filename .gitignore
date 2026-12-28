@@ -3,7 +3,12 @@ coding-practice
 __pycache__/
 *.py[cod]
 outputs/
-models/
+/models/
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
 data/local/
 .pytest_cache/
 *.egg-info/

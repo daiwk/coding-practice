@@ -35,6 +35,11 @@ def completion_batch(prompts, answers, device):
 
 
 def completion_logps(model, prompts, answers, device):
+    """训练路径的轻量适配：本模块构造保证至少有终止标签的有效 batch。
+
+    任意外部 logits/labels 的严格校验见 interview/post-training/losses.py；
+    不把它 import 回来，避免底层训练库反向依赖教学页面目录。
+    """
     tokens, labels = completion_batch(prompts, answers, device)
     logits, _ = model(tokens)
     # logits[:,i]预测tokens[:,i+1]；输入已拼接，标签仍需向左错开一位。
@@ -48,6 +53,8 @@ def completion_logps(model, prompts, answers, device):
 
 def dpo_loss(chosen, rejected, ref_chosen, ref_rejected, beta=0.1):
     """四个分数均为回答序列logp；reference必须冻结，两个回答必须共享prompt。"""
+    # 优化的是相对 reference 的偏好差，而非 chosen 绝对概率。
+    # 本训练调用者在 no_grad 中计算 reference；白板 losses.py 另提供参数校验和 detach。
     margin = beta * ((chosen - rejected) - (ref_chosen - ref_rejected))
     return -F.logsigmoid(margin).mean(), margin.detach()
 

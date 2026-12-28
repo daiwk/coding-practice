@@ -1,0 +1,753 @@
+{
+  "counts": {
+    "passed": 31,
+    "failed": 0,
+    "unverified_reading": 0
+  },
+  "kinds": {
+    "runnable": 22,
+    "shared": 9,
+    "reading": 0
+  },
+  "unique_commands": 22,
+  "records": [
+    {
+      "id": "retrieval-rag",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case retrieval"
+    },
+    {
+      "id": "design-quality-regression",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case experiment"
+    },
+    {
+      "id": "lora",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case lora"
+    },
+    {
+      "id": "dpo",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case dpo"
+    },
+    {
+      "id": "grpo",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case grpo"
+    },
+    {
+      "id": "retrieval-contrastive",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.recommendation --case contrastive"
+    },
+    {
+      "id": "semantic-id-rq",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.recommendation --case semantic-id"
+    },
+    {
+      "id": "search-dual-history",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.recommendation --case dual-history"
+    },
+    {
+      "id": "gram-rr",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.recommendation --case gram"
+    },
+    {
+      "id": "redmall",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.recommendation --case redmall"
+    },
+    {
+      "id": "ranking-auc-gauc",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case ranking"
+    },
+    {
+      "id": "gspo",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case gspo"
+    },
+    {
+      "id": "vector-retrieval-reranking",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case retrieval"
+    },
+    {
+      "id": "generative-recommendation",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.recommendation --case semantic-id"
+    },
+    {
+      "id": "policy-gradient-ppo",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case ppo"
+    },
+    {
+      "id": "rag-evidence-attribution",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case evidence"
+    },
+    {
+      "id": "evaluation-online-experiments",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case experiment"
+    },
+    {
+      "id": "sft-lora",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case lora"
+    },
+    {
+      "id": "sft-loss-mask",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case sft"
+    },
+    {
+      "id": "post-training-rl-from-ground-up",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case reward"
+    },
+    {
+      "id": "reward-modeling-verifiers",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case reward"
+    },
+    {
+      "id": "dpo-offline-preference",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case dpo"
+    },
+    {
+      "id": "reward-model-verifier",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case reward"
+    },
+    {
+      "id": "rlhf-ppo",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case ppo"
+    },
+    {
+      "id": "grpo-reasoning-rl",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case grpo"
+    },
+    {
+      "id": "distillation",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case distillation"
+    },
+    {
+      "id": "on-policy-distillation",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.training --case on-policy"
+    },
+    {
+      "id": "pass-at-k",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case pass-at-k"
+    },
+    {
+      "id": "judge-evaluation",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case judge"
+    },
+    {
+      "id": "online-cuped",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case cuped"
+    },
+    {
+      "id": "multimodal-patches",
+      "status": "passed",
+      "exit_code": 0,
+      "command": "python -m examples.alignment.evaluation --case multimodal"
+    }
+  ],
+  "actual_outputs": {
+    "python -m examples.alignment.evaluation --case retrieval": {
+      "tied_TFIDF_ids": [
+        "A",
+        "B"
+      ],
+      "empty_query_hits": 0,
+      "RRF": [
+        [
+          "C",
+          0.03225806451612903
+        ],
+        [
+          "A",
+          0.01639344262295082
+        ],
+        [
+          "B",
+          0.01639344262295082
+        ]
+      ],
+      "two_hop_partial": {
+        "recall": 0.5,
+        "mrr": 1.0,
+        "hit": 1,
+        "all_evidence": false
+      },
+      "two_hop_complete": {
+        "recall": 1.0,
+        "mrr": 1.0,
+        "hit": 1,
+        "all_evidence": true
+      },
+      "oracle_reranker_cannot_recover_missing_candidate": true
+    },
+    "python -m examples.alignment.evaluation --case experiment": {
+      "fixed_weight_gate": {
+        "before": 0.7950000000000002,
+        "after": 0.843,
+        "delta": 0.04799999999999982,
+        "slice_deltas": {
+          "常规": 0.05999999999999994,
+          "关键": -0.06000000000000005
+        },
+        "release": false
+      },
+      "paired_new_only": 12,
+      "paired_old_only": 8,
+      "paired_delta_on_100_questions": 0.04,
+      "exact_McNemar_two_sided_p": 0.5034446716308594,
+      "equal_slice_average": 0.7,
+      "traffic_weighted_average": 0.8600000000000001,
+      "scope": "预先指定切片门槛与一次配对检验；不含多重检验/序贯发布系统"
+    },
+    "python -m examples.alignment.training --case lora": {
+      "base_parameters": 48,
+      "adapter_parameters": 28,
+      "merge_max_error": 4.470348358154297e-08,
+      "base_unchanged": true,
+      "first_step_A_gradient": 0,
+      "both_zero_initialization_stalls": true
+    },
+    "python -m examples.alignment.training --case dpo": {
+      "relative_margin_nat": 0.8109302162163282,
+      "loss": 0.3677247801253175,
+      "initial_loss": 0.6931471805599453,
+      "chosen_probability": 0.3,
+      "reference_chosen_probability": 0.4,
+      "reference_has_gradient": false
+    },
+    "python -m examples.alignment.training --case grpo": {
+      "advantages": [
+        [
+          0.999998000004,
+          -0.999998000004
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "sequence_reduction": 0.0,
+      "token_reduction": 0.499999000002,
+      "valid_tokens": 4,
+      "constant_reward_KL_gradient_nonzero": true
+    },
+    "python -m examples.alignment.recommendation --case contrastive": {
+      "single": {
+        "loss": 0.6895034200065547,
+        "score_gradients": [
+          -4.981747964403723,
+          3.0437237177544754,
+          1.8461117545126098,
+          0.09191249213663659
+        ]
+      },
+      "mask_uncertain": {
+        "loss": 0.3265626412674702,
+        "score_gradients": [
+          -2.7860081572603113,
+          0.0,
+          2.6538792877224173,
+          0.13212886953789416
+        ]
+      },
+      "two_confirmed_positive": {
+        "loss": 0.9395034200065546,
+        "score_gradients": [
+          0.01825203559627675,
+          -1.9562762822455242,
+          1.8461117545126098,
+          0.09191249213663659
+        ]
+      }
+    },
+    "python -m examples.alignment.recommendation --case semantic-id": {
+      "addresses": {
+        "A": [
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          1
+        ],
+        "C": [
+          0,
+          1,
+          0
+        ],
+        "D": [
+          1,
+          2,
+          0
+        ]
+      },
+      "D_reconstruction": 5.0,
+      "D_final_residual": -0.20000000000000018,
+      "width_1_then_2": [
+        [
+          [
+            0,
+            1,
+            0
+          ],
+          0.12000000000000001
+        ]
+      ],
+      "width_2_then_1": [
+        [
+          [
+            1,
+            2,
+            0
+          ],
+          0.288
+        ]
+      ],
+      "prefix_expansions_each": 4,
+      "unconstrained_then_filter": [],
+      "scope": "固定一维码本与条件概率；未训练 TIGER，未模拟真实推荐指标"
+    },
+    "python -m examples.alignment.recommendation --case dual-history": {
+      "orthogonal_candidate": {
+        "recent": [
+          "e4",
+          "e5"
+        ],
+        "query": [
+          "e0",
+          "e1"
+        ],
+        "candidate": [
+          "e2",
+          "e3"
+        ],
+        "selected": [
+          "e0",
+          "e1",
+          "e2",
+          "e3",
+          "e4",
+          "e5"
+        ]
+      },
+      "query_aligned_candidate": {
+        "recent": [
+          "e4",
+          "e5"
+        ],
+        "query": [
+          "e0",
+          "e1"
+        ],
+        "candidate": [
+          "e0",
+          "e1"
+        ],
+        "selected": [
+          "e0",
+          "e1",
+          "e4",
+          "e5"
+        ]
+      },
+      "reference_100_recent_50_plus_50_overlap_20_history_tokens": 180,
+      "reference_first_layer_visible_pairs": 16654,
+      "reference_second_layer_dense_pairs": 33124,
+      "fixed_padding_202_dense_pairs": 40804,
+      "scope": "真实筛选与可见性掩码；未训练 Wayfair 排序模型或 RISE"
+    },
+    "python -m examples.alignment.recommendation --case gram": {
+      "per_branch": [
+        [
+          "A",
+          "B",
+          "C"
+        ],
+        [
+          "D",
+          "C",
+          "E"
+        ]
+      ],
+      "deduplicated": [
+        {
+          "item": "A",
+          "branch": 0,
+          "score": 1.0,
+          "retrieved_branches": [
+            0
+          ]
+        },
+        {
+          "item": "B",
+          "branch": 0,
+          "score": 0.9702957262759965,
+          "retrieved_branches": [
+            0
+          ]
+        },
+        {
+          "item": "C",
+          "branch": 1,
+          "score": 0.9205048534524404,
+          "retrieved_branches": [
+            0,
+            1
+          ]
+        },
+        {
+          "item": "D",
+          "branch": 1,
+          "score": 0.9975640502598243,
+          "retrieved_branches": [
+            1
+          ]
+        },
+        {
+          "item": "E",
+          "branch": 1,
+          "score": 0.8571673007021122,
+          "retrieved_branches": [
+            1
+          ]
+        }
+      ],
+      "nominal_slots": 6,
+      "unique_candidates": 5,
+      "clicked_recall": 0.6666666666666666,
+      "scope": "精确余弦模拟 GRAM-RR 召回合并；无语言骨干、解释蒸馏或排序训练"
+    },
+    "python -m examples.alignment.recommendation --case redmall": {
+      "shared_prefix": {
+        "loss": 1.5536520246055479,
+        "logit_gradient": 0.1
+      },
+      "different_prefix": {
+        "loss": 1.2070784343255752,
+        "logit_gradient": -0.15000000000000002
+      },
+      "positionwise_match_reward": 2,
+      "scope": "还原曝光损失局部梯度与逐位匹配；未实现多目标训练、LambdaRank 或线上 SID 映射"
+    },
+    "python -m examples.alignment.evaluation --case ranking": {
+      "global_auc": 0.4166666666666667,
+      "shifted_global_auc": 0.5833333333333334,
+      "user_auc_by_weight": {
+        "equal": 0.375,
+        "exposures": 0.5,
+        "pairs": 0.6
+      },
+      "request_auc_and_coverage": {
+        "auc": 0.6666666666666666,
+        "valid_groups": 3,
+        "total_groups": 4,
+        "valid_exposures": 6,
+        "total_exposures": 7,
+        "grouping_key": "request",
+        "weighting": "equal"
+      },
+      "same_request_order_changed": false
+    },
+    "python -m examples.alignment.training --case gspo": {
+      "joint_ratio": 0.8192,
+      "geometric_ratio": 0.9513656920021769,
+      "token_objective": 0.875,
+      "sequence_objective": 0.9513656920021769,
+      "sequence_logp_gradients": [
+        [
+          -0.23784142300054423,
+          -0.23784142300054423,
+          -0.23784142300054423,
+          -0.23784142300054423
+        ]
+      ]
+    },
+    "python -m examples.alignment.training --case ppo": {
+      "gradient_wrt_new_logp": [
+        0.0,
+        -0.12500000000000003,
+        0.375,
+        0.0
+      ],
+      "outside_interval_fraction": 1.0,
+      "actual_flat_gradient_fraction": 0.5,
+      "binary_pg_loss_gradient": -0.25,
+      "current_over_old": 1.4999999999999998,
+      "current_over_reference_not_ppo_ratio": 2.0,
+      "terminal_advantage": 0.3999999761581421,
+      "truncated_advantage": 0.8999999761581421,
+      "naive_sampling_reward": 0.1,
+      "importance_corrected_reward": 0.3
+    },
+    "python -m examples.alignment.evaluation --case evidence": {
+      "ranked_context": [
+        "期限",
+        "重复FAQ",
+        "版本"
+      ],
+      "ranked_tokens": 430,
+      "deduplicated_context": [
+        "期限",
+        "例外",
+        "版本"
+      ],
+      "deduplicated_tokens": 420,
+      "required_types_covered": [
+        2,
+        3
+      ],
+      "citation_present_but_atomic_support_coverage": 0.5,
+      "scope": "条款类型、等价组与蕴含标签均为人工固定输入，不生成答案"
+    },
+    "python -m examples.alignment.training --case sft": {
+      "counts": [
+        2,
+        1
+      ],
+      "token_mean_nll": 1.6666666666666667,
+      "sequence_mean_nll": 2.0,
+      "wrong_unshifted_nll": 0.6149898355023242,
+      "tiny_lm_counts_including_newline": [
+        2,
+        3
+      ],
+      "prompt_embedding_gradient_norm": 0.2352522611618042,
+      "one_sgd_step_decreases_nll": true
+    },
+    "python -m examples.alignment.training --case reward": {
+      "bradley_terry_loss": 0.6931471805599453,
+      "score_gradients": [
+        -0.5,
+        0.5
+      ],
+      "accepted_fraction": 0.0298,
+      "accepted_precision": 0.33557046979865773,
+      "best_of_4": {
+        "coverage": 0.8704000000000001,
+        "selected_correct": 0.8092031999999999
+      },
+      "best_of_32": {
+        "coverage": 0.9999999204133889,
+        "selected_correct": 0.5238831134383909
+      },
+      "scope": "三类候选精确概率；未拟合神经奖励模型，未证明真实训练效果"
+    },
+    "python -m examples.alignment.training --case distillation": {
+      "teacher_T1": [
+        0.8437947034835815,
+        0.11419519037008286,
+        0.04201006516814232
+      ],
+      "teacher_T2": [
+        0.6285316944122314,
+        0.23122389614582062,
+        0.14024437963962555
+      ],
+      "T_squared_scaled_KL": 0.7706118822097778,
+      "identical_logits_KL": 0.0,
+      "padding_gradient": 0,
+      "teacher_has_gradient": false
+    },
+    "python -m examples.alignment.training --case on-policy": {
+      "forward_KL": 0.8317766166719343,
+      "reverse_KL": 0.8317766166719343,
+      "detached_gate": 0.8105354291862001,
+      "forward_logit_gradient": -0.5999999999999999,
+      "reverse_logit_gradient": -0.443614195558365,
+      "mixture_logit_gradient": -0.5703704306800947,
+      "student_prefix_coverage_at_4": 0.008000000000000002,
+      "mixture_prefix_coverage_at_4": 0.3232826159318604,
+      "scope": "完整二分类分布的局部梯度与前缀到达概率；不是一次模型训练"
+    },
+    "python -m examples.alignment.evaluation --case pass-at-k": {
+      "n": 10,
+      "c": 3,
+      "k": 2,
+      "pass_at_2": 0.5333333333333333,
+      "plug_in_independent_approximation_not_same_estimator": 0.51,
+      "best_of_32_with_biased_verifier": {
+        "coverage": 0.9999999204133889,
+        "selected_correct": 0.5238831134383909
+      },
+      "scope": "超时/截断也计入 n；多题应先逐题计算，再平均"
+    },
+    "python -m examples.alignment.evaluation --case judge": {
+      "A_score": 0.5,
+      "A_left_score": 1.0,
+      "A_right_score": 0.0,
+      "disagreement_fraction": 1.0,
+      "per_question": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "question_bootstrap_95_percentile_interval": [
+        0.5,
+        0.5
+      ],
+      "scope": "位置偏差重放；退化区间 [0.5,0.5] 不代表裁判可靠，所有题都存在换序分歧"
+    },
+    "python -m examples.alignment.evaluation --case cuped": {
+      "theta": 0.6,
+      "raw_effect": 0.6,
+      "adjusted_effect": 0.36,
+      "raw_SE": 0.282842712474619,
+      "adjusted_SE": 0.2262741699796952,
+      "variance_ratio": 0.64,
+      "raw_95_CI": [
+        0.045628283549746684,
+        1.1543717164502532
+      ],
+      "adjusted_95_CI": [
+        -0.08349737316020261,
+        0.8034973731602026
+      ],
+      "paired_user_calculation_delta": 0.35999999999999943,
+      "scope": "金额单位元；CI 采用已知总体参数的讲义假设，不套用到比率 CTR"
+    },
+    "python -m examples.alignment.evaluation --case multimodal": {
+      "tiny_patch_grid_shape": [
+        2,
+        3,
+        4
+      ],
+      "tiny_projected_merged_shape": [
+        2,
+        2
+      ],
+      "tiny_merged_values": [
+        [
+          5.625,
+          5.625
+        ],
+        [
+          1.875,
+          1.875
+        ]
+      ],
+      "448_square_budget": {
+        "raw_patches": 1024,
+        "visual_tokens": 256,
+        "total_tokens": 768
+      },
+      "double_resolution": {
+        "raw_patches": 4096,
+        "visual_tokens": 1024,
+        "total_tokens": 1536
+      },
+      "scope": "规则网格+零填充+平均合并的简化实现，无视觉识别能力"
+    }
+  },
+  "unit_tests": {
+    "argv": [
+      "python",
+      "-m",
+      "unittest",
+      "examples.alignment.test_alignment",
+      "-v"
+    ],
+    "exit_code": 0,
+    "tests_run": 51,
+    "stdout": "",
+    "stderr": "test_all_unique_cases_have_discriminating_assertions (examples.alignment.test_alignment.CatalogTests.test_all_unique_cases_have_discriminating_assertions) ... ok\ntest_exact_article_mapping_and_real_focus (examples.alignment.test_alignment.CatalogTests.test_exact_article_mapping_and_real_focus) ... ok\ntest_import_no_print_training_or_rng_thread_side_effect (examples.alignment.test_alignment.CatalogTests.test_import_no_print_training_or_rng_thread_side_effect) ... ok\ntest_validator_reports_reading_and_rejects_shell_string (examples.alignment.test_alignment.CatalogTests.test_validator_reports_reading_and_rejects_shell_string) ... ok\ntest_auc_grouping_denominators_and_global_mismatch (examples.alignment.test_alignment.EvaluationTests.test_auc_grouping_denominators_and_global_mismatch) ... ok\ntest_auc_ties_single_class_and_bad_input (examples.alignment.test_alignment.EvaluationTests.test_auc_ties_single_class_and_bad_input) ... ok\ntest_bootstrap_uses_local_seed (examples.alignment.test_alignment.EvaluationTests.test_bootstrap_uses_local_seed) ... ok\ntest_cuped_effect_and_se_change_separately (examples.alignment.test_alignment.EvaluationTests.test_cuped_effect_and_se_change_separately) ... ok\ntest_cuped_pairing_not_separate_group_centering (examples.alignment.test_alignment.EvaluationTests.test_cuped_pairing_not_separate_group_centering) ... ok\ntest_evidence_context_budget_and_atomic_support (examples.alignment.test_alignment.EvaluationTests.test_evidence_context_budget_and_atomic_support) ... ok\ntest_judge_maps_swapped_position_back_to_identity (examples.alignment.test_alignment.EvaluationTests.test_judge_maps_swapped_position_back_to_identity) ... ok\ntest_mcnemar_only_counts_discordant_pairs (examples.alignment.test_alignment.EvaluationTests.test_mcnemar_only_counts_discordant_pairs) ... ok\ntest_pack_skips_oversize_and_zero_budget (examples.alignment.test_alignment.EvaluationTests.test_pack_skips_oversize_and_zero_budget) ... ok\ntest_pass_combinations_edges_and_wrong_independence (examples.alignment.test_alignment.EvaluationTests.test_pass_combinations_edges_and_wrong_independence) ... ok\ntest_patch_order_projection_and_edge_padding (examples.alignment.test_alignment.EvaluationTests.test_patch_order_projection_and_edge_padding) ... ok\ntest_retrieval_empty_ties_and_multihop (examples.alignment.test_alignment.EvaluationTests.test_retrieval_empty_ties_and_multihop) ... ok\ntest_retrieval_invalid_k_and_gold (examples.alignment.test_alignment.EvaluationTests.test_retrieval_invalid_k_and_gold) ... ok\ntest_rrf_missing_lists_ties_and_duplicate_rejection (examples.alignment.test_alignment.EvaluationTests.test_rrf_missing_lists_ties_and_duplicate_rejection) ... ok\ntest_slice_gate_catches_regression_hidden_in_total (examples.alignment.test_alignment.EvaluationTests.test_slice_gate_catches_regression_hidden_in_total) ... ok\ntest_version_boundary_and_permission_independent (examples.alignment.test_alignment.EvaluationTests.test_version_boundary_and_permission_independent) ... ok\ntest_auxiliary_mask_prevents_context_future_leakage (examples.alignment.test_alignment.RecommendationTests.test_auxiliary_mask_prevents_context_future_leakage) ... ok\ntest_branch_winner_only_from_actual_retrieval_and_ties (examples.alignment.test_alignment.RecommendationTests.test_branch_winner_only_from_actual_retrieval_and_ties) ... ok\ntest_contrastive_false_negative_gradient_changes_sign (examples.alignment.test_alignment.RecommendationTests.test_contrastive_false_negative_gradient_changes_sign) ... ok\ntest_contrastive_mean_log_not_log_sum_positive_probability (examples.alignment.test_alignment.RecommendationTests.test_contrastive_mean_log_not_log_sum_positive_probability) ... ok\ntest_history_empty_recent_zero_and_duplicate_ids (examples.alignment.test_alignment.RecommendationTests.test_history_empty_recent_zero_and_duplicate_ids) ... ok\ntest_history_event_dedupe_not_item_dedupe_and_candidate_changes (examples.alignment.test_alignment.RecommendationTests.test_history_event_dedupe_not_item_dedupe_and_candidate_changes) ... ok\ntest_multi_intent_dedup_winner_and_fixed_budget (examples.alignment.test_alignment.RecommendationTests.test_multi_intent_dedup_winner_and_fixed_budget) ... ok\ntest_redmall_prefix_conflict_and_positionwise_not_lcp (examples.alignment.test_alignment.RecommendationTests.test_redmall_prefix_conflict_and_positionwise_not_lcp) ... ok\ntest_redmall_saturated_logits_remain_finite (examples.alignment.test_alignment.RecommendationTests.test_redmall_saturated_logits_remain_finite) ... ok\ntest_rq_residual_identity_tie_and_collision_suffix (examples.alignment.test_alignment.RecommendationTests.test_rq_residual_identity_tie_and_collision_suffix) ... ok\ntest_semantic_beam_same_budget_lost_prefix_cannot_return (examples.alignment.test_alignment.RecommendationTests.test_semantic_beam_same_budget_lost_prefix_cannot_return) ... ok\ntest_trie_filter_preserves_full_distribution_probability (examples.alignment.test_alignment.RecommendationTests.test_trie_filter_preserves_full_distribution_probability) ... ok\ntest_distillation_temperature_and_token_denominator (examples.alignment.test_alignment.TrainingTests.test_distillation_temperature_and_token_denominator) ... ok\ntest_dpo_chosen_can_fall_and_reference_frozen (examples.alignment.test_alignment.TrainingTests.test_dpo_chosen_can_fall_and_reference_frozen) ... ok\ntest_dpo_equal_margin_ln2_and_common_shift (examples.alignment.test_alignment.TrainingTests.test_dpo_equal_margin_ln2_and_common_shift) ... ok\ntest_gae_terminal_vs_truncation_and_no_gradient (examples.alignment.test_alignment.TrainingTests.test_gae_terminal_vs_truncation_and_no_gradient) ... ok\ntest_group_singleton_and_constant_rewards (examples.alignment.test_alignment.TrainingTests.test_group_singleton_and_constant_rewards) ... ok\ntest_grpo_empty_response_rejected (examples.alignment.test_alignment.TrainingTests.test_grpo_empty_response_rejected) ... ok\ntest_grpo_old_reference_advantages_detached_padding_extreme (examples.alignment.test_alignment.TrainingTests.test_grpo_old_reference_advantages_detached_padding_extreme) ... ok\ntest_gspo_geometric_average_and_padding (examples.alignment.test_alignment.TrainingTests.test_gspo_geometric_average_and_padding) ... ok\ntest_gspo_negative_advantage_flattens_only_lower_side (examples.alignment.test_alignment.TrainingTests.test_gspo_negative_advantage_flattens_only_lower_side) ... ok\ntest_importance_sampling_denominator_and_missing_support (examples.alignment.test_alignment.TrainingTests.test_importance_sampling_denominator_and_missing_support) ... ok\ntest_legacy_completion_empty_prompt_rejected (examples.alignment.test_alignment.TrainingTests.test_legacy_completion_empty_prompt_rejected) ... ok\ntest_lora_zero_init_freeze_merge (examples.alignment.test_alignment.TrainingTests.test_lora_zero_init_freeze_merge) ... ok\ntest_on_policy_coverage_is_not_local_gradient (examples.alignment.test_alignment.TrainingTests.test_on_policy_coverage_is_not_local_gradient) ... ok\ntest_ppo_gradient_sign_vs_outside_interval (examples.alignment.test_alignment.TrainingTests.test_ppo_gradient_sign_vs_outside_interval) ... ok\ntest_reward_rare_false_positives_and_selection_bias (examples.alignment.test_alignment.TrainingTests.test_reward_rare_false_positives_and_selection_bias) ... ok\ntest_sft_all_ignored_rejected (examples.alignment.test_alignment.TrainingTests.test_sft_all_ignored_rejected) ... ok\ntest_sft_first_answer_reads_preceding_logit (examples.alignment.test_alignment.TrainingTests.test_sft_first_answer_reads_preceding_logit) ... ok\ntest_sft_padding_value_does_not_change_scores (examples.alignment.test_alignment.TrainingTests.test_sft_padding_value_does_not_change_scores) ... ok\ntest_sft_shift_token_denominator_and_real_update (examples.alignment.test_alignment.TrainingTests.test_sft_shift_token_denominator_and_real_update) ... ok\n\n----------------------------------------------------------------------\nRan 51 tests in 3.105s\n\nOK\n"
+  },
+  "python": "3.12.4",
+  "pytorch": "2.9.1",
+  "checked_at_utc": "2026-12-28T12:49:57.648967+00:00",
+  "command_execution": "每条非空argv分别执行，共享条目不跳过",
+  "mapping_scope": "核对字段、唯一性、真实文件/函数及入口；数学预期由入口断言与unittest检验",
+  "post_review_recheck": {
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "dual-history"
+    ],
+    "exit_code": 0,
+    "output_unchanged": true,
+    "note": "早期融合改为文章明确的历史/候选拼接截面，去掉额外手工乘积特征后重跑"
+  },
+  "legacy_regression": {
+    "argv": [
+      "python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "interview/post-training",
+      "-p",
+      "test_losses.py",
+      "-v"
+    ],
+    "exit_code": 0,
+    "tests_run": 10,
+    "stdout": "",
+    "stderr": "test_clipping_sign_and_detached_old_ref_adv (test_losses.LossTests.test_clipping_sign_and_detached_old_ref_adv) ... ok\ntest_diagnosis_single_variable_recovery (test_losses.LossTests.test_diagnosis_single_variable_recovery) ... ok\ntest_diagnostic_evidence (test_losses.LossTests.test_diagnostic_evidence) ... ok\ntest_dpo_formula_gradient_reference_and_common_shift (test_losses.LossTests.test_dpo_formula_gradient_reference_and_common_shift) ... ok\ntest_dpo_sequence_sum_not_mean (test_losses.LossTests.test_dpo_sequence_sum_not_mean) ... ok\ntest_empty_sft_and_bad_labels (test_losses.LossTests.test_empty_sft_and_bad_labels) ... ok\ntest_group_ties_g1_and_locality (test_losses.LossTests.test_group_ties_g1_and_locality) ... ok\ntest_kl_and_invalid_cases (test_losses.LossTests.test_kl_and_invalid_cases) ... ok\ntest_reductions_and_padding (test_losses.LossTests.test_reductions_and_padding) ... ok\ntest_sft_shift_variable_padding_and_grad (test_losses.LossTests.test_sft_shift_variable_padding_and_grad) ... ok\n\n----------------------------------------------------------------------\nRan 10 tests in 0.611s\n\nOK\n"
+  },
+  "source_audit": {
+    "url_base": "https://raw.githubusercontent.com/daiwk/collections/master/learning/llm-interview/",
+    "paths_matched": 31,
+    "original_h1_titles_matched": 31
+  }
+}

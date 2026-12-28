@@ -1,0 +1,211 @@
+[
+  {
+    "id": "decoding-sampling",
+    "source": "algorithm/06-decoding/decoding-sampling.html",
+    "title": "Temperature、Top-k 与 Top-p",
+    "kind": "runnable",
+    "file": "examples/models/decoding.py",
+    "argv": ["python", "-m", "examples.models.decoding", "--case", "sampling"],
+    "focus": "sampling_distribution",
+    "expect": "top_p=0.8 得到 [0.625,0.375,0,0]；top_k=2 后 top_p=0.6 只保留 token 0；seed17 样本仅含0和1。",
+    "note": "先温度、再Top-k、在剩余分布上做Top-p；阈值边界token保留，过滤后重新归一化，T=0拒绝而不偷偷当贪心。"
+  },
+  {
+    "id": "constrained-beam-search",
+    "source": "algorithm/06-decoding/constrained-beam-search.html",
+    "title": "Beam Search 与前缀树 · 屏蔽非法词后要重新归一化吗？",
+    "kind": "runnable",
+    "file": "examples/models/decoding.py",
+    "argv": ["python", "-m", "examples.models.decoding", "--case", "beam"],
+    "focus": "constrained_beam",
+    "expect": "原分第一名A1=0.36；局部重归一化第一名B1=0.4；束宽1剪掉B后局部第一名变A1。",
+    "note": "同一Trie的合法叶子不变但排序目标改变；完成队列与活跃队列分开，不复现FlashTrie GPU内核。"
+  },
+  {
+    "id": "test-time-best-of-n",
+    "source": "algorithm/06-decoding/test-time-best-of-n.html",
+    "title": "推理时计算与 Best-of-N 验证",
+    "kind": "runnable",
+    "file": "examples/models/decoding.py",
+    "argv": ["python", "-m", "examples.models.decoding", "--case", "best-of-n"],
+    "focus": "best_of_n_exact",
+    "expect": "p=0.4,N=4完美验证器选中率0.8704；无辨别验证器仍为0.4；共享题型p∈{0,0.8}的oracle为0.4992。",
+    "note": "四类正确性/验证事件精确枚举的教学模型；同题共享难度使候选相关，oracle覆盖率不能当成交付准确率。"
+  },
+  {
+    "id": "model-deepseek-v2",
+    "source": "models/deepseek-family/model-deepseek-v2.html",
+    "title": "DeepSeek-V2 · 同时压缩历史与稀疏计算",
+    "kind": "runnable",
+    "file": "examples/models/attention.py",
+    "argv": ["python", "-m", "examples.models.attention", "--case", "mla"],
+    "focus": "latent_attention",
+    "expect": "内容潜缓存吸收前后输出误差<1e-12；3个token共6条专家路由；专家激活比例0.25；教学MLA每层每token1152字节、T4096为4.5MiB。",
+    "note": "只复现MLA线性内容投影恒等式并只读复用llm_lab.moe.ToyMoE；未实现解耦RoPE/完整MLA，计算路由与历史存储账不相乘成加速。"
+  },
+  {
+    "id": "model-deepseek-v3",
+    "source": "models/deepseek-family/model-deepseek-v3.html",
+    "title": "DeepSeek-V3 · 多 token 预测怎样增加学习信号",
+    "kind": "runnable",
+    "file": "examples/models/training.py",
+    "argv": ["python", "-m", "examples.models.training", "--case", "mtp"],
+    "focus": "mtp_loss",
+    "expect": "8个token三个距离有效标签对[7,6,5]，每头NLL[1,1.5,2]，lambda=0.2总损失1.35且三头有梯度；两段4-token文档对数[6,4,2]。",
+    "note": "用独立logits隔离真实CE、距离对齐和文档边界，不是V3顺序MTP融合块；未来标签仅在训练可用，空辅助头不进入平均分母。"
+  },
+  {
+    "id": "model-deepseek-r1",
+    "source": "models/deepseek-family/model-deepseek-r1.html",
+    "title": "DeepSeek-R1 · 可验证奖励与推理数据",
+    "kind": "runnable",
+    "file": "examples/models/training.py",
+    "argv": ["python", "-m", "examples.models.training", "--case", "rewards"],
+    "focus": "mixed_group_probability",
+    "expect": "独立p=0.5,G=4混合组比例0.875；奖励[1,1,0,0]的优势有正有负，全对/全错组优势全0。",
+    "note": "只读复用llm_lab.posttrain.group_advantages；严格文本核验会将04判为错，演示验证器边界，不是R1多阶段训练或独立候选假设的实测。"
+  },
+  {
+    "id": "model-deepseek-v32",
+    "source": "models/deepseek-family/model-deepseek-v32.html",
+    "title": "DeepSeek-V3.2 · 先索引，再稀疏读取",
+    "kind": "runnable",
+    "file": "examples/models/attention.py",
+    "argv": ["python", "-m", "examples.models.attention", "--case", "sparse"],
+    "focus": "indexed_attention",
+    "expect": "高分未来位置3不入选；好索引选位置2输出1，坏索引选位置0输出0；K=可见历史时等于dense；教学两阶段成本3686.4、比值8.8888889。",
+    "note": "使用显式手工索引分数隔离两阶段gather与因果边界，未实现DSA Lightning Indexer训练；索引扫描成本必须单列，成本比不是实测加速。"
+  },
+  {
+    "id": "model-deepseek-v4",
+    "source": "models/deepseek-family/model-deepseek-v4.html",
+    "title": "DeepSeek-V4 · 混合压缩注意力的资源账",
+    "kind": "shared",
+    "file": "examples/models/resources.py",
+    "argv": ["python", "-m", "examples.models.resources", "--case", "v4"],
+    "focus": "cache_breakdown",
+    "expect": "16层4倍槽+16层16倍槽，T65536、每槽1KiB，总计320MiB；T17向上取整得到114688字节。",
+    "note": "与V4.1/Qwen3-Next共用分类账；4倍/16倍是原讲义教学假设，不是V4真实层配置，未实现CSA/HCA压缩器、mHC或Muon。"
+  },
+  {
+    "id": "model-deepseek-v41",
+    "source": "models/deepseek-family/model-deepseek-v41.html",
+    "title": "DeepSeek-V4.1-Flash · 按阶段与缓存类型算成本",
+    "kind": "shared",
+    "file": "examples/models/resources.py",
+    "argv": ["python", "-m", "examples.models.resources", "--case", "v41"],
+    "focus": "cache_breakdown",
+    "expect": "100万token的限定全局KV项为890000000字节，约0.828877GiB；3个等长请求是其3倍。",
+    "note": "原报告核实890 B/token仅为全局常驻HBM的KV，不可再乘层数或当完整显存；共享分类账未实现CED、CSA2、FP4及局部状态布局。"
+  },
+  {
+    "id": "model-qwen3",
+    "source": "models/qwen-multimodal/model-qwen3.html",
+    "title": "Qwen3 · 把思考预算当作产品参数",
+    "kind": "runnable",
+    "file": "examples/models/workflows.py",
+    "argv": ["python", "-m", "examples.models.workflows", "--case", "budget"],
+    "focus": "budget_curve",
+    "expect": "教学难题预算500、速率50 token/s，假设成功率0.6160602794、思考10秒；超预算finish_reason=length，恰好正常结束为end。",
+    "note": "质量曲线是原讲义假设而非Qwen实测；额外停止状态机区分预算耗尽与正常结束，不伪造模型专用模板或声称可见文本忠实反映内部思考。"
+  },
+  {
+    "id": "model-qwen3-next",
+    "source": "models/qwen-multimodal/model-qwen3-next.html",
+    "title": "Qwen3-Next · 固定状态与精确回看的混合",
+    "kind": "shared",
+    "file": "examples/models/resources.py",
+    "argv": ["python", "-m", "examples.models.resources", "--case", "qwen3-next"],
+    "focus": "cache_breakdown",
+    "expect": "24个1MiB固定状态层+8个4KiB/token注意力层，T4096为152MiB，T8192为280MiB；状态部分始终24MiB。",
+    "note": "3:1层比例已按官方实现文档核对，字节量为讲义教学值；共用分类账，不复现Gated DeltaNet或把整模型历史成本当常数。"
+  },
+  {
+    "id": "model-qwen3-vl",
+    "source": "models/qwen-multimodal/model-qwen3-vl.html",
+    "title": "Qwen3-VL · 视频的时间戳与多层视觉特征",
+    "kind": "runnable",
+    "file": "examples/models/workflows.py",
+    "argv": ["python", "-m", "examples.models.workflows", "--case", "video"],
+    "focus": "sample_video",
+    "expect": "10秒视频在[0,10)按0.5秒起点采样得20帧、5120视觉token，末帧9.5秒；[0.21,0.29)短事件漏采，0.05秒间隔可覆盖。",
+    "note": "只复现讲义的时间覆盖与预算实验，不是Qwen处理器、DeepStack或MRoPE；时间戳不能恢复未采到的画面，视觉预算不含标记和文字。"
+  },
+  {
+    "id": "model-qwen35-omni",
+    "source": "models/qwen-multimodal/model-qwen35-omni.html",
+    "title": "Qwen3.5-Omni · 语音流的生成与播放节奏",
+    "kind": "runnable",
+    "file": "examples/models/workflows.py",
+    "argv": ["python", "-m", "examples.models.workflows", "--case", "audio"],
+    "focus": "audio_buffer",
+    "expect": "每0.5秒到0.4秒音频，供给比0.8，初始缓冲0.5秒后发生欠载；均衡供给每块0.5秒时欠载0。",
+    "note": "原始报告确认Thinker–Talker/ARIA存在，但本例只运行模型外事件缓冲；缓冲秒数和墙钟秒数分列，不能称为ARIA或真实语音生成复现。"
+  },
+  {
+    "id": "model-kimi-k25",
+    "source": "models/reasoning-agents/model-kimi-k25.html",
+    "title": "Kimi K2.5 · 多模态任务与并行子代理",
+    "kind": "runnable",
+    "file": "examples/models/workflows.py",
+    "argv": ["python", "-m", "examples.models.workflows", "--case", "swarm"],
+    "focus": "schedule",
+    "expect": "2秒规划、6/8/10秒研究、3秒合并：单worker29秒、3个worker15秒、加速29/15；合并开始前全部研究已结束，总工作29秒不变。",
+    "note": "按固定DAG离散事件模拟，不创建真实代理；列表调度非任意DAG最优算法，未复现Kimi Swarm学习编排、视觉训练或真实工具成本。"
+  },
+  {
+    "id": "model-dapo",
+    "source": "models/reasoning-agents/model-dapo.html",
+    "title": "DAPO · 长回答在强化学习里怎样计权",
+    "kind": "runnable",
+    "file": "examples/models/training.py",
+    "argv": ["python", "-m", "examples.models.training", "--case", "dapo"],
+    "focus": "aggregate_policy_terms",
+    "expect": "4个token贡献1、12个token贡献3：回答均值2、token均值2.5；回答级首token梯度1/8与1/24，token级均为1/16，padding梯度0。",
+    "note": "真实autograd隔离DAPO分母，不实现动态采样、Clip-Higher或超长奖励；目标J需取负才是最小化loss，每卡局部平均不等于全局token平均。"
+  },
+  {
+    "id": "model-mamba2",
+    "source": "models/architecture-alternatives/model-mamba2.html",
+    "title": "Mamba-2 · 把历史变成可更新的状态",
+    "kind": "runnable",
+    "file": "examples/models/state.py",
+    "argv": ["python", "-m", "examples.models.state"],
+    "focus": "chunked_scan",
+    "expect": "保留率0.8，首次写入四次保留后为0.4096；长度7、块长3尾块1，递推/矩阵/分块输出误差<1e-12；负脉冲可覆盖旧信息。",
+    "note": "只复现标量保留率的结构化状态递推，支持多通道、非零初态与梯度对照；块间仍顺序携带，非完整Mamba-2或高效SSD内核。"
+  },
+  {
+    "id": "model-gemma3",
+    "source": "models/architecture-alternatives/model-gemma3.html",
+    "title": "Gemma 3 · 局部层与全局层轮流工作",
+    "kind": "runnable",
+    "file": "examples/models/attention.py",
+    "argv": ["python", "-m", "examples.models.attention", "--case", "window"],
+    "focus": "WindowCache",
+    "expect": "窗口3读9个token，缓存末位置[6,7,8]，key存储恒为12元素且地址不变；逐步输出与全历史窗口mask误差<1e-12；六层教学账13MiB对48MiB。",
+    "note": "运行真实环形覆盖和绝对位置回读，复用llm_lab.model.manual_attention；不是完整Gemma网络，只有mask而不回收旧缓存不能实现内存上界。"
+  },
+  {
+    "id": "model-llada",
+    "source": "models/architecture-alternatives/model-llada.html",
+    "title": "LLaDA · 从一排空格逐步还原文字",
+    "kind": "runnable",
+    "file": "examples/models/diffusion.py",
+    "argv": ["python", "-m", "examples.models.diffusion"],
+    "focus": "unmask",
+    "expect": "12个掩码分4轮，余数[9,6,3,0]，共48位置次；第一轮按置信度确认[1,3,5]而非左到右；已知prompt的9保持不变。",
+    "note": "真实掩码/确认循环使用仅按位置产生0/1的脚本预测器；不是LLaDA权重或训练目标，不声称语言能力或按轮数推断速度。"
+  },
+  {
+    "id": "model-llama3",
+    "source": "models/architecture-alternatives/model-llama3.html",
+    "title": "Llama 3 · 长上下文怎样经过训练与验收",
+    "kind": "runnable",
+    "file": "examples/models/resources.py",
+    "argv": ["python", "-m", "examples.models.resources", "--case", "llama3"],
+    "focus": "attention_budget",
+    "expect": "D=1048576,H=4096，S1024到S8192时完整序列数1024到128；单层完整注意力前向17592186044416到140737488355328 FLOPs，恰为8倍。",
+    "note": "按讲义隔离固定token预算的4DSH成本，额外单列非整除尾序列；不运行Llama继续预训练或证明长程任务质量，FLOPs比不等于整训练时延比。"
+  }
+]

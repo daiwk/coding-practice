@@ -8,9 +8,9 @@
   <script defer src="demo.js"></script><script defer src="page.js"></script>
 </head>
 <body><a class="skip" href="#main">跳到正文</a>
-<nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="../index.html">cp_ / Coding Practice</a><a href="../index.html#library">全部题库</a><a href="../index.html#paths">岗位路线</a><a class="shell-review" href="../practice.html?id=F1#review">F1 复盘</a><a class="shell-review" href="../practice.html?id=F2#review">F2 复盘</a></nav>
+<nav class="lab-shell" aria-label="全站导航"><a class="shell-title" href="../index.html">cp_ / Coding Practice</a><a href="../index.html#library">知识点代码</a><a href="https://daiwk.github.io/collections/learning/llm-interview/index.html#paths">原站路线 ↗</a><a class="shell-review" href="../practice.html?id=F1#review">F1 复盘</a><a class="shell-review" href="../practice.html?id=F2#review">F2 复盘</a></nav>
 
-<header class="top"><span class="brand">CODING PRACTICE / FOUNDATIONS</span><a href="../index.html">← 面试总览</a></header>
+<header class="top"><span class="brand">CODING PRACTICE / FOUNDATIONS</span><a href="../index.html">← 代码目录</a></header>
 <div class="layout">
 <aside><nav aria-label="本页目录"><span class="nav-title">学习路径</span><a href="#start">01 · 先有证据</a><a href="#attention">02 · 注意力契约</a><a href="#packing">03 · 打包与目标</a><a href="#diagnose">04 · 调试与追问</a><a href="#verify">05 · 运行与自评</a><a href="#sources">06 · 一手资料</a></nav></aside>
 <main id="main">
@@ -51,6 +51,6 @@ CUDA_VISIBLE_DEVICES='' python -m interview.foundations.packing_lab
 node --test interview/foundations/test_demo.cjs</code></pre><p>本工作区 Python 3.12.4 / PyTorch 2.9.1 CPU：24项数值 + 3项静态入口测试通过，Node纯函数测试6项通过。原方向提交时未做浏览器端到端或截图验收；最新整合验收见<a href="../VALIDATION.md">全站验证记录</a>。A 的 SDPA 最大误差约2.22e−16，chunk/full为0；B 的 packed/独立 NLL 总和差约8.88e−16，示例 NLL为2.5426173265 nat/目标 token。仅证明此小样例正确性，<strong>不代表收敛、语言能力或任何 GPU 性能</strong>。</p><div class="rubric"><div><strong>0分 · 术语层</strong><p>会说“有 mask、用 cache、做归一化”，但画不出具体形状或失败样例。</p></div><div><strong>1分 · 推导层</strong><p>能画非方形 mask，填好标签与位置，推导 ΣS/ΣN，解释状态变化。</p></div><div><strong>2分 · 证据层</strong><p>能写错误负对照，比较前向与梯度，并主动声明生产与实验边界。</p></div></div><p class="meta">按稳定性、cache、packing、归一化四项各评0–2分；6分掌握主线，8分仍需生产追问。自评不是招聘通过标准。完整命令、限制与资料在 <a href="README.md">README</a>。</p></section>
 
 <section id="sources"><span class="number">06 / 可核对的一手资料</span><h2>从原理回到接口契约</h2><ul><li><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> §3.2.1：缩放点积。</li><li><a href="https://arxiv.org/abs/2104.09864">RoFormer / RoPE</a>：旋转位置内积；<a href="https://arxiv.org/abs/2305.13245">GQA</a>：分组共享 KV。</li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">PyTorch SDPA</a>：bool mask、非方形 causal 与 dropout。</li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html">CrossEntropyLoss</a> 与 <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html">clip_grad_norm_</a>：计数与范数语义。</li><li><a href="https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping">AMP 梯度裁剪示例</a>：先 unscale 再 clip。</li></ul><p class="meta">阅读层次参考 <a href="https://daiwk.github.io/auto-research/">Auto Research</a> 的主题与证据组织，练习反馈参考 <a href="https://daiwk.github.io/mock-interview/">Mock Interview</a>；只读参考，不复制代码。本页没有公司真题来源声明，也没有未完成按钮。</p></section>
-<footer><a href="../index.html">← 返回面试总览</a> · <a href="README.md">离线讲义与运行说明</a> · 页面不上传输入、不依赖外部字体或服务端；相对路径兼容 /coding-practice/ 子路径。</footer>
+<footer><a href="../index.html">← 返回代码目录</a> · <a href="README.md">离线讲义与运行说明</a> · 页面不上传输入、不依赖外部字体或服务端；相对路径兼容 /coding-practice/ 子路径。</footer>
 </main></div>
 </body></html>

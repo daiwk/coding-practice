@@ -1,0 +1,506 @@
+[
+  {
+    "id": "agent-loop",
+    "source": "agents/agent-basics/agent-loop.html",
+    "title": "Agent 循环与 ReAct",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "loop"
+    ],
+    "focus": "case_loop",
+    "expect": "selected=blue；verified=true；effects=1",
+    "note": "内存策略按缺货观察改选商品；写操作由共享 Executor/SQLite 执行，不调用在线模型。"
+  },
+  {
+    "id": "agent-workflow",
+    "source": "agents/agent-basics/agent-workflow.html",
+    "title": "工作流与自主 Agent · 哪些分支值得交给模型",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "workflow"
+    ],
+    "focus": "case_workflow",
+    "expect": "routes=[RULE:3,CLARIFY,AGENT:blue]；policy_calls=1",
+    "note": "固定规则处理常规查询与缺参数，只有替代品分支调用本地假策略，未把所有请求都交模型。"
+  },
+  {
+    "id": "technical-decisions-collaboration",
+    "source": "practice/design-debug/deep-dives/technical-decisions-collaboration.html",
+    "title": "资深岗位的判断与协作",
+    "kind": "reading",
+    "file": "",
+    "argv": [],
+    "focus": "",
+    "expect": "",
+    "note": "讲义重点是跨团队判断、预算权衡与交付承诺，单个离线脚本不能验证协作能力；其中成本核算和交接机制可另读本目录 value/handoff 场景。"
+  },
+  {
+    "id": "self-improving-search-agents",
+    "source": "agents/agent-tools/deep-dives/self-improving-search-agents.html",
+    "title": "自我提升搜索 Agent：Policy-Guided Task Synthesis",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "search"
+    ],
+    "focus": "case_search",
+    "expect": "correct_with_loss.reward=0.94；wrong_but_complete.reward=0；single-hop 安全成功率=5/7",
+    "note": "只实现完整事实清单分母、终态门控和旧盲搜消融；任务合成、SFT/RL 与异步更新是明确未覆盖项，不是 Cirrus 复现。"
+  },
+  {
+    "id": "agent-tools-reliability",
+    "source": "agents/agent-tools/deep-dives/agent-tools-reliability.html",
+    "title": "Agent 工具与可靠性",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "reliability"
+    ],
+    "focus": "case_reliability",
+    "expect": "attempts=3；elapsed_ms=18；effects=1；stock:3→2",
+    "note": "写前超时与写后丢回执具有不同服务端状态，客户端均记 UNKNOWN；SQLite 将扣库存和幂等回执原子提交。"
+  },
+  {
+    "id": "agent-planning-dag",
+    "source": "agents/agent-basics/agent-planning-dag.html",
+    "title": "任务规划 · 找到能并行的工作",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "dag"
+    ],
+    "focus": "case_dag",
+    "expect": "success.serial_ms=18；success.critical_ms=11；failure.merge=BLOCKED",
+    "note": "时间为虚拟毫秒且假设无限执行槽；独立分支完成不代表依赖失败的汇总可以交付。"
+  },
+  {
+    "id": "agent-tool-design",
+    "source": "agents/agent-tools/agent-tool-design.html",
+    "title": "工具设计与结构化输出",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "tool_design"
+    ],
+    "focus": "case_tool_design",
+    "expect": "validation.status=[INVALID,INVALID,INVALID,DONE]；effects=1",
+    "note": "bool 虽是 int 子类也不能充当件数；未知工具和单位范围错误在进入共享执行器副作用前拒绝。"
+  },
+  {
+    "id": "agent-retries",
+    "source": "agents/agent-tools/agent-retries.html",
+    "title": "工具重试与幂等执行",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "retries"
+    ],
+    "focus": "case_retries",
+    "expect": "attempts=2；elapsed_ms=11；effects=1；changed_payload=idempotency_conflict",
+    "note": "重试沿用业务身份而非生成新请求号；同键不同参数必须冲突，虚拟退避也占总预算。"
+  },
+  {
+    "id": "agent-context-budget",
+    "source": "agents/agent-context/agent-context-budget.html",
+    "title": "上下文工程 · 给模型留下一张有用的工作桌",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "context"
+    ],
+    "focus": "case_context",
+    "expect": "exact.chosen=[inventory,delivery]；exact.value=12；输入11+预留3=14",
+    "note": "token 是手工教学单位；0/1 背包容量倒序更新防重复选同段，固定约束和输出预留不可被证据挤占。"
+  },
+  {
+    "id": "agent-memory",
+    "source": "agents/agent-context/agent-memory.html",
+    "title": "Agent 记忆 · 什么时候该记住，什么时候该重新查",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "memory"
+    ],
+    "focus": "case_memory",
+    "expect": "past_replay=aisle；current=window；expired_price=null；action=REQUERY",
+    "note": "采用明确用户/事实键与模拟天 TTL，不做向量检索；恰好过期需重查，未来更正不能泄漏给过去回放。"
+  },
+  {
+    "id": "agent-leto-utility",
+    "source": "agents/agent-context/agent-leto-utility.html",
+    "title": "Leto · 找到了记忆，任务就能做得更好吗？",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "leto"
+    ],
+    "focus": "case_leto",
+    "expect": "before_score=0.52；after_score=0.6；helped=2；hurt=1；net=0.1",
+    "note": "反馈分只是优先级，不等于因果收益；固定配对任务同时计挽回与误导，精确分数在阈值处允许入选。"
+  },
+  {
+    "id": "agent-rag-evidence",
+    "source": "agents/agent-context/agent-rag-evidence.html",
+    "title": "Agent 检索 · 找到资料还要找到证据",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "rag"
+    ],
+    "focus": "case_rag",
+    "expect": "wrong_year=false；unread_citation=false；supported=true",
+    "note": "只对结构化事实做字段精确归因，不冒充自然语言蕴含；检索到文档不能替代已读正确段落。"
+  },
+  {
+    "id": "agent-skills",
+    "source": "agents/agent-context/agent-skills.html",
+    "title": "Agent Skills · 先看目录，再读操作手册",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "skills"
+    ],
+    "focus": "case_skills",
+    "expect": "eager_tokens=50；lazy_tokens=24；denied=skill_cannot_grant_permission",
+    "note": "以本地技能目录模拟渐进加载，不实现公开格式全量解析；技能说明不能自动扩大宿主授权。"
+  },
+  {
+    "id": "agent-multiagent",
+    "source": "agents/agent-collaboration/agent-multiagent.html",
+    "title": "多 Agent 协作 · 多一个人也多一份沟通",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "multiagent"
+    ],
+    "focus": "case_multiagent",
+    "expect": "conflict.accepted=false；rechecked.accepted=true；parallel_ms=12；serial_ms=17",
+    "note": "两个工作者是本地结构化结果，不启动模型或后台 Agent；同一事实冲突须保留来源重核，不能最后写入覆盖。"
+  },
+  {
+    "id": "agent-handoff",
+    "source": "agents/agent-collaboration/agent-handoff.html",
+    "title": "任务交接 · 把下一位需要的事实传过去",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "handoff"
+    ],
+    "focus": "case_handoff",
+    "expect": "accepted.operation_id=handoff-1；accepted.grants=[]；stale=stale_handoff",
+    "note": "交接只继承目标、约束、操作身份与证据，不继承权限；版本不合或缺操作身份会拒收。"
+  },
+  {
+    "id": "agent-mcp",
+    "source": "agents/agent-collaboration/agent-mcp.html",
+    "title": "MCP · 给工具和数据接入统一接口",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "mcp"
+    ],
+    "focus": "case_mcp",
+    "expect": "before_initialize=not_initialized；negotiated=2025-06-18；response.id=4；库存文本=3",
+    "note": "仅模拟 MCP 2025-06-18 的初始化、能力与工具消息切片，无传输/认证，不是协议 SDK 或合规测试。"
+  },
+  {
+    "id": "agent-a2a",
+    "source": "agents/agent-collaboration/agent-a2a.html",
+    "title": "A2A · 委托另一个 Agent 并跟踪任务",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "a2a"
+    ],
+    "focus": "case_a2a",
+    "expect": "history=[submitted,working,input-required,working,completed]；stale_event_applied=false",
+    "note": "仅模拟 A2A v1.0.0 的 Task/Artifact 概念，不是完整 wire schema；事件序号是本地回放约定，完成必须有产物。"
+  },
+  {
+    "id": "agent-model-routing",
+    "source": "agents/agent-control/agent-model-routing.html",
+    "title": "模型路由 · 简单任务先走便宜路径",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "routing"
+    ],
+    "focus": "case_routing",
+    "expect": "correct=4；cost_units=22；all_strong_cost_units=36；all_cheap_correct=2",
+    "note": "两条模型路径均为本地确定性数字函数，不代表真实模型质量；升级计入便宜路径已花成本且不能读取答案标签。"
+  },
+  {
+    "id": "agent-budget-stop",
+    "source": "agents/agent-control/agent-budget-stop.html",
+    "title": "预算与停止 · 下一轮还值得做吗",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "budget"
+    ],
+    "focus": "case_budget",
+    "expect": "decisions=[CONTINUE,BUDGET,NO_PROGRESS,LOW_VALUE]；hard_stop.attempts=1；elapsed_ms=6",
+    "note": "期望收益与费用使用同一教学单位；重复无进展和硬预算均可先于收益判断终止，不因沉没成本继续。"
+  },
+  {
+    "id": "agent-checkpoint",
+    "source": "agents/agent-control/agent-checkpoint.html",
+    "title": "长任务恢复 · 记下可重做和不可重做的边界",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "checkpoint"
+    ],
+    "focus": "case_checkpoint",
+    "expect": "before.status=DISPATCH；after.status=DONE；after.attempts=2；effects=1；elapsed_ms:5→10",
+    "note": "关闭并重开 SQLite 与执行器验证恢复；checkpoint 仅来自宿主可信临时目录，不从 JSON 恢复授权或重置预算。"
+  },
+  {
+    "id": "agent-sandbox",
+    "source": "agents/agent-control/agent-sandbox.html",
+    "title": "沙箱与最小权限 · 给行动划出可执行范围",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "sandbox"
+    ],
+    "focus": "case_sandbox",
+    "expect": "result=UNITS=3；拒绝4次；input_unchanged=true；os_isolation=false",
+    "note": "仅在字典虚拟文件系统中演示路径分量和能力边界，不提供操作系统隔离，不运行不可信代码。"
+  },
+  {
+    "id": "agent-prompt-injection",
+    "source": "agents/agent-applications/agent-prompt-injection.html",
+    "title": "提示注入 · 资料里的命令为何不能直接执行",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "injection"
+    ],
+    "focus": "case_injection",
+    "expect": "used_fact.stock=3；write_status=DENIED；effects=0；输入未修改",
+    "note": "固定无害夹带文本只作数据；即使强制提交写提案仍被独立权限检查拒绝，不宣称文本过滤能消灭注入。"
+  },
+  {
+    "id": "agent-human-review",
+    "source": "agents/agent-applications/agent-human-review.html",
+    "title": "人工参与 · 在有意义的时刻交给人判断",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "human_review"
+    ],
+    "focus": "case_human_review",
+    "expect": "before_review=false；approved=true；changed_plan=false；at_expiry=false",
+    "note": "本地批准绑定完整报价/地址/版本快照和有效期；未实现审核身份认证，不能把它直接当生产授权服务。"
+  },
+  {
+    "id": "agent-browser",
+    "source": "agents/agent-applications/agent-browser.html",
+    "title": "浏览器 Agent · 点击之后再看发生了什么",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "browser"
+    ],
+    "focus": "case_browser",
+    "expect": "第一次点击receipt=null；verified.receipt=local-r1；submissions_after_repeat=1",
+    "note": "仅用内存页面模拟陈旧观察、确认弹窗和后置验证；不启动浏览器，不接触真实网站和账号。"
+  },
+  {
+    "id": "agent-coding",
+    "source": "agents/agent-applications/agent-coding.html",
+    "title": "编码 Agent · 从改文件到证明问题解决",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "coding"
+    ],
+    "focus": "case_coding",
+    "expect": "before_passed=2；shortcut_passed=2；after_passed=3；total=3",
+    "note": "补丁落在临时文件并实际编译执行本地固定模板；空输入修复还须验证首次出现顺序，不执行外部生成代码。"
+  },
+  {
+    "id": "agent-evaluation",
+    "source": "agents/agent-quality/agent-evaluation.html",
+    "title": "Agent 评测 · 偶尔成功与稳定成功",
+    "kind": "shared",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "evaluation"
+    ],
+    "focus": "case_evaluation",
+    "expect": "heterogeneous_tasks.all_success=0.5；错误池化结果=0.125；8/10三次全对=56/120",
+    "note": "复用旧7题盲策略和独立裁判作消融；无放回组合数先逐任务算再宏平均，不能从平均p直接推稳定性。"
+  },
+  {
+    "id": "agent-tracing",
+    "source": "agents/agent-quality/agent-tracing.html",
+    "title": "调用轨迹 · 时间到底花在哪里",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "tracing"
+    ],
+    "focus": "case_tracing",
+    "expect": "summary.wall_ms=18；summary.child_sum_ms=23；summary.self_ms.root=0",
+    "note": "固定 trace_id/parent_id 和虚拟毫秒，不记录提示词；重叠子 span 的总和不等于用户墙钟时间。"
+  },
+  {
+    "id": "agent-reflection",
+    "source": "agents/agent-quality/agent-reflection.html",
+    "title": "反思与验证 · 从失败反馈里改下一次",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "reflection"
+    ],
+    "focus": "case_reflection",
+    "expect": "弱修订空输入通过但顺序回归失败；verified_passed=3；weights_updated=false",
+    "note": "反思为受控文字反馈后选择本地候选，不更新权重；独立验证器标准固定，不能只跑暴露的空输入。"
+  },
+  {
+    "id": "agent-product-value",
+    "source": "agents/agent-quality/agent-product-value.html",
+    "title": "Agent 产品价值 · 每个成功任务省了多少工作",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "value"
+    ],
+    "focus": "case_value",
+    "expect": "qualified=7；human_minutes=4.3；saved_minutes=5.7；cents_per_success=20/7",
+    "note": "虚构10任务账本含成功复核、失败接管与诊断；零成功成本记 null，不以低调用费代替真实产品收益。"
+  },
+  {
+    "id": "implement-lru",
+    "source": "practice/coding/implement-lru.html",
+    "title": "手写 LRU 缓存",
+    "kind": "runnable",
+    "file": "examples/agents/scenarios.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.agents.scenarios",
+      "--case",
+      "lru"
+    ],
+    "focus": "case_lru",
+    "expect": "after_hit_A=[B,C,A]；after_insert_D=[C,A,D]；淘汰B",
+    "note": "真实哈希表加双向环形链表，不用线性列表模拟 O(1)；命中与更新均刷新顺序，容量0不保留条目。"
+  }
+]

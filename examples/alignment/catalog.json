@@ -1,0 +1,529 @@
+[
+  {
+    "id": "retrieval-rag",
+    "source": "algorithm/05-evaluation/retrieval-rag.html",
+    "title": "检索增强与 RRF 排名融合",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "retrieval"
+    ],
+    "focus": "reciprocal_rank_fusion",
+    "expect": "RRF 中 C=2/62 且排第一；空查询返回0篇；同分按 A、B 排。",
+    "note": "词法部分复用旧 TF-IDF；仅还原 RRF 和候选上界，不调用生成器。"
+  },
+  {
+    "id": "design-quality-regression",
+    "source": "practice/design-debug/design-quality-regression.html",
+    "title": "诊断题 · 模型升级的切片回归",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "experiment"
+    ],
+    "focus": "slice_gate",
+    "expect": "整体0.795→0.843，但关键切片下降0.06，release=false。",
+    "note": "固定9:1流量权重；整体增加4.8个百分点不能豁免关键切片门槛。"
+  },
+  {
+    "id": "lora",
+    "source": "algorithm/04-posttraining/lora.html",
+    "title": "LoRA 与低秩参数高效微调",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "lora"
+    ],
+    "focus": "lora_case",
+    "expect": "基座48参数、adapter28参数；初始A梯度0、B非零；合并误差<1e-6。",
+    "note": "复用旧 LoRALinear；冻结基座仍参与计算，A/B双零初始化会同时学不动。"
+  },
+  {
+    "id": "dpo",
+    "source": "algorithm/04-posttraining/dpo.html",
+    "title": "DPO 与偏好对",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "dpo"
+    ],
+    "focus": "dpo_case",
+    "expect": "relative_margin=ln(2.25)，loss≈0.367725<ln2，chosen概率反而0.4→0.3。",
+    "note": "复用旧DPO损失；reference无梯度，序列logp求和，不把偏好概率当生成概率。"
+  },
+  {
+    "id": "grpo",
+    "source": "algorithm/04-posttraining/grpo.html",
+    "title": "GRPO 与可验证奖励",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "grpo"
+    ],
+    "focus": "grpo_case",
+    "expect": "恒定奖励组优势为[0,0]；回答平均loss=0，有效token平均loss≈0.5。",
+    "note": "复用旧组内优势和GRPO；恒定奖励只消除策略项，KL正则仍有梯度。"
+  },
+  {
+    "id": "retrieval-contrastive",
+    "source": "algorithm/07-search-recommendation/retrieval-contrastive.html",
+    "title": "双塔召回与 InfoNCE · 哪些商品被当成了负例",
+    "kind": "runnable",
+    "file": "examples/alignment/recommendation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "contrastive"
+    ],
+    "focus": "contrastive_loss",
+    "expect": "候选B梯度：单正例≈+3.044，屏蔽=0，双正例≈-1.956。",
+    "note": "分母屏蔽与多正例均分目标是不同修改；未成交不自动等于真实负例。"
+  },
+  {
+    "id": "semantic-id-rq",
+    "source": "algorithm/07-search-recommendation/semantic-id-rq.html",
+    "title": "TIGER 与语义 ID · 从残差量化到合法前缀解码",
+    "kind": "runnable",
+    "file": "examples/alignment/recommendation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "semantic-id"
+    ],
+    "focus": "constrained_beam",
+    "expect": "地址A=000/B=001/C=010/D=120；同为4次扩展，1→2取C=.12，2→1取D=.288。",
+    "note": "固定码本和概率表的机制模拟，不训练RQ-VAE；前缀过滤后不重新归一化。"
+  },
+  {
+    "id": "search-dual-history",
+    "source": "algorithm/07-search-recommendation/search-dual-history.html",
+    "title": "Wayfair · 用查询与候选共同筛选长行为序列",
+    "kind": "runnable",
+    "file": "examples/alignment/recommendation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "dual-history"
+    ],
+    "focus": "select_history",
+    "expect": "候选变化使不同事件数6→4；180条历史首层可见连接16654，第二层33124。",
+    "note": "真实实现事件级并集、候选依赖融合截面与首层掩码；不训练线上排序器或RISE。"
+  },
+  {
+    "id": "gram-rr",
+    "source": "algorithm/07-search-recommendation/gram-rr.html",
+    "title": "GRAM-RR · 让召回与排序共享多种搜索意图",
+    "kind": "runnable",
+    "file": "examples/alignment/recommendation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "gram"
+    ],
+    "focus": "multi_intent_retrieve",
+    "expect": "两路[A,B,C]与[D,C,E]，6名额剩5商品，C归属分支1，点击召回2/3。",
+    "note": "二维余弦机制模拟；去重不回填，获胜分支仅从实际召回该商品的分支选。"
+  },
+  {
+    "id": "redmall",
+    "source": "algorithm/07-search-recommendation/redmall.html",
+    "title": "RedMall · 生成式召回怎样用好曝光未点击",
+    "kind": "runnable",
+    "file": "examples/alignment/recommendation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "redmall"
+    ],
+    "focus": "redmall_exposure_loss",
+    "expect": "p=.8、alpha=.5时，同前缀梯度+.1，不同前缀-.15；逐位匹配奖励2。",
+    "note": "仅还原一级曝光损失与逐位奖励，不实现MTP/LambdaRank/线上映射；正负样本分母为2。"
+  },
+  {
+    "id": "ranking-auc-gauc",
+    "source": "algorithm/07-search-recommendation/ranking-auc-gauc.html",
+    "title": "精排 AUC、UAUC 与请求内 GAUC",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "ranking"
+    ],
+    "focus": "grouped_auc",
+    "expect": "全局AUC从5/12到7/12，请求内仍2/3；用户等权.375、曝光加权.5、配对加权.6。",
+    "note": "单类组不计AUC并报告覆盖率；同请求排序不变也会让全局指标提高。"
+  },
+  {
+    "id": "gspo",
+    "source": "algorithm/04-posttraining/gspo.html",
+    "title": "GSPO · 把重要性比和裁剪放到整条回答上",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "gspo"
+    ],
+    "focus": "gspo_loss",
+    "expect": "联合比=.8192，几何平均≈.951366，逐词目标=.875，整序列目标≈.951366。",
+    "note": "仅实现GSPO策略项，不含VA-SPO；有效token分母不能用padding后长度。"
+  },
+  {
+    "id": "vector-retrieval-reranking",
+    "source": "algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html",
+    "title": "向量检索与重排",
+    "kind": "shared",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "retrieval"
+    ],
+    "focus": "retrieval_metrics",
+    "expect": "两跳金标下Hit=1、MRR=1，但Recall=.5且all_evidence=false；RRF将C排第一。",
+    "note": "共用RRF与候选诊断；理想金标重排只给上界，未实现HNSW或神经reranker。"
+  },
+  {
+    "id": "generative-recommendation",
+    "source": "algorithm/05-evaluation/deep-dives/generative-recommendation.html",
+    "title": "搜索推荐与生成式推荐",
+    "kind": "shared",
+    "file": "examples/alignment/recommendation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.recommendation",
+      "--case",
+      "semantic-id"
+    ],
+    "focus": "semantic_id_case",
+    "expect": "同为4次前缀扩展，后置加宽只能取C=.12，先保两分支可取全库最优D=.288。",
+    "note": "固定语义地址树的搜索模拟；不冒充生成整页列表或真实推荐质量。"
+  },
+  {
+    "id": "policy-gradient-ppo",
+    "source": "algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html",
+    "title": "策略梯度与 PPO",
+    "kind": "shared",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "ppo"
+    ],
+    "focus": "generalized_advantage",
+    "expect": "二动作PG梯度=-.25；真终止优势≈.4，采集截断≈.9；采样期望.1经校正为.3。",
+    "note": "复用旧PPO裁剪；额外精确枚举PG/重要性权重并实现单轨迹GAE，缺支持集直接报错。"
+  },
+  {
+    "id": "rag-evidence-attribution",
+    "source": "algorithm/05-evaluation/deep-dives/rag-evidence-attribution.html",
+    "title": "RAG 与证据归因",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "evidence"
+    ],
+    "focus": "pack_evidence",
+    "expect": "450token窗口：按名次用430token覆盖2/3类，去重用420token覆盖3/3类；断言支持率.5。",
+    "note": "等价组与断言支持关系均为人工输入；含权限/生效区间检查，不用字符串相似度假装蕴含。"
+  },
+  {
+    "id": "evaluation-online-experiments",
+    "source": "algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html",
+    "title": "评测与在线实验",
+    "kind": "shared",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "experiment"
+    ],
+    "focus": "mcnemar_exact",
+    "expect": "100题新版独赢12/旧版独赢8，差+.04，精确双侧McNemar p≈.503445。",
+    "note": "共用切片实验；按同一题配对，不把模板改写当独立样本，未实现线上分流或序贯检验。"
+  },
+  {
+    "id": "sft-lora",
+    "source": "algorithm/04-posttraining/deep-dives/sft-lora.html",
+    "title": "指令微调与 LoRA",
+    "kind": "shared",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "lora"
+    ],
+    "focus": "lora_case",
+    "expect": "A随机、B零时初始前向等于基座，首步只B有数据梯度；合并误差<1e-6。",
+    "note": "共用LoRA实验；监督移位与token分母另见sft入口，不把低秩参数占比当整体内存节省。"
+  },
+  {
+    "id": "sft-loss-mask",
+    "source": "algorithm/04-posttraining/sft-loss-mask.html",
+    "title": "SFT、Chat Template 与 Loss Mask",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "sft"
+    ],
+    "focus": "sft_case",
+    "expect": "有效目标数[2,1]，token均值NLL=5/3，回答均值=2；TinyLM一步SGD使NLL下降。",
+    "note": "复用旧completion_batch/logps及completion_scores；prompt标签忽略不代表prompt不可见。"
+  },
+  {
+    "id": "post-training-rl-from-ground-up",
+    "source": "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html",
+    "title": "后训练与强化学习：从 next-token 到 RLVR",
+    "kind": "shared",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "reward"
+    ],
+    "focus": "verifier_precision",
+    "expect": "真实正确率1%、TPR=1、FPR=.02时，放行率.0298，放行正确率=100/298≈.33557。",
+    "note": "共用奖励审计，只还原稀有正确样本下的验证噪声与选择偏差；不声称完成多阶段RLVR。"
+  },
+  {
+    "id": "reward-modeling-verifiers",
+    "source": "algorithm/04-posttraining/deep-dives/reward-modeling-verifiers.html",
+    "title": "奖励建模与验证器",
+    "kind": "shared",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "reward"
+    ],
+    "focus": "reward_case",
+    "expect": "BT等分损失ln2、梯度[-.5,+.5]；N=32候选覆盖近1，选后正确率≈.523883。",
+    "note": "共用BT与Best-of-N概率实验；三类候选独立且虚高分错答总排首位，不外推线上。"
+  },
+  {
+    "id": "dpo-offline-preference",
+    "source": "algorithm/04-posttraining/deep-dives/dpo-offline-preference.html",
+    "title": "DPO 与离线偏好",
+    "kind": "shared",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "dpo"
+    ],
+    "focus": "dpo_case",
+    "expect": "reference=(.4,.3,.3)到policy=(.3,.1,.6)，chosen下降而DPO loss从ln2降至≈.367725。",
+    "note": "共用归一化三回答分布；相对偏好改善不保证winner绝对概率或生成正确率提高。"
+  },
+  {
+    "id": "reward-model-verifier",
+    "source": "algorithm/04-posttraining/reward-model-verifier.html",
+    "title": "奖励建模与验证器 · 为什么多选几次反而选错",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "reward"
+    ],
+    "focus": "selection_success",
+    "expect": "Best-of-4覆盖=.8704、选对=.8092032；Best-of-32覆盖近1、选对≈.523883。",
+    "note": "BT复用PyTorch稳定softplus；Best-of-N是三类互斥候选的精确简化，不拟合神经奖励头。"
+  },
+  {
+    "id": "rlhf-ppo",
+    "source": "algorithm/04-posttraining/rlhf-ppo.html",
+    "title": "RLHF、奖励模型与 PPO",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "ppo"
+    ],
+    "focus": "ppo_case",
+    "expect": "四个new logp梯度[0,-.125,.375,0]；越界比例1，实际平坦梯度比例.5。",
+    "note": "复用旧裁剪损失；old用于本批比率，reference用于长期约束，二者不可换分母。"
+  },
+  {
+    "id": "grpo-reasoning-rl",
+    "source": "algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html",
+    "title": "GRPO 与推理强化学习",
+    "kind": "shared",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "grpo"
+    ],
+    "focus": "grpo_case",
+    "expect": "同一有效mask为1与3 token时，sequence loss=0、token loss≈.5；常奖励仍可有KL梯度。",
+    "note": "共用旧GRPO目标的两种真实归约；未实现动态采样、CISPO或整套推理RL训练。"
+  },
+  {
+    "id": "distillation",
+    "source": "algorithm/04-posttraining/distillation.html",
+    "title": "知识蒸馏与温度",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "distillation"
+    ],
+    "focus": "distillation_loss",
+    "expect": "教师[3,1,0]的最大概率T1≈.843795、T2≈.628532；同logits KL=0，padding梯度0。",
+    "note": "完整词表KL先求和再按有效token数平均；teacher冻结，经典soft分支乘T²。"
+  },
+  {
+    "id": "on-policy-distillation",
+    "source": "algorithm/04-posttraining/on-policy-distillation.html",
+    "title": "在策略蒸馏 · 让教师看见学生走过的前缀",
+    "kind": "runnable",
+    "file": "examples/alignment/training.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.training",
+      "--case",
+      "on-policy"
+    ],
+    "focus": "on_policy_case",
+    "expect": "p=.2/q=.8时学生第4位目标前缀覆盖=.008，门控约.323，正向KL logit梯度=-.6。",
+    "note": "二分类解析模拟GKD/APD机制；轨迹来源与KL方向分开，门值停止梯度，不训练真实师生模型。"
+  },
+  {
+    "id": "pass-at-k",
+    "source": "algorithm/05-evaluation/pass-at-k.html",
+    "title": "Pass@k、Best-of-N 与推理采样",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "pass-at-k"
+    ],
+    "focus": "pass_at_k",
+    "expect": "n=10,c=3,k=2，组合估计8/15≈.533333，不等于独立插件估计.51。",
+    "note": "候选覆盖不是最终选中成功率；超时/截断仍计入n，k>n报错。"
+  },
+  {
+    "id": "judge-evaluation",
+    "source": "algorithm/05-evaluation/judge-evaluation.html",
+    "title": "LLM-as-a-Judge 与成对对照",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "judge"
+    ],
+    "focus": "paired_judge",
+    "expect": "总选左的合成裁判：A左分1、A右分0、题内平均.5、换序分歧1。",
+    "note": "只重放人工指定裁决，不调用LLM；按题bootstrap，平均.5不等于不存在位置偏差。"
+  },
+  {
+    "id": "online-cuped",
+    "source": "algorithm/05-evaluation/online-cuped.html",
+    "title": "A/B 实验与 CUPED · 指标更精确，为什么显著性消失了？",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "cuped"
+    ],
+    "focus": "cuped_adjust",
+    "expect": "raw effect=.6元、调整=.36元，方差比例=.64、SE比例=.8；调整后95%CI包含0。",
+    "note": "逐用户配对且共同中心化；CI仅用讲义已知方差的正态近似，不适用于CTR总量比率。"
+  },
+  {
+    "id": "multimodal-patches",
+    "source": "algorithm/05-evaluation/multimodal-patches.html",
+    "title": "视觉 Token、投影与多模态预算",
+    "kind": "runnable",
+    "file": "examples/alignment/evaluation.py",
+    "argv": [
+      "python",
+      "-m",
+      "examples.alignment.evaluation",
+      "--case",
+      "multimodal"
+    ],
+    "focus": "patchify_project",
+    "expect": "448×448、patch14、2×2合并：1024patch→256视觉token，加512文字共768。",
+    "note": "规则网格/零填充/线性投影/平均合并的简化前端；未实现视觉编码器，不估计任意模型实际预算。"
+  }
+]
