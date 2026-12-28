@@ -46,6 +46,7 @@ L_SFT = ln(4) = 1.3862943611 nat/token</pre>
 <p>loss mask 不等于 attention mask：prompt 不进 loss，但仍是条件。全 batch 空监督应跳过更新而非强行分母加一。此例不含 packing，EOS 是否监督由数据约定。</p></details>
 <h3>可操作：DPO 四分数 → 损失与梯度</h3>
 <p>序列分数只对回答 token 求和，单位 nat。固定参考模型，令 <code>z=β[(c-r)-(rc-rr)]</code>，损失 <code>softplus(-z)</code>。下面把 reference 的两项折为差值；默认 rc=rr=-2.5。</p>
+<!-- onsubmit返回false仅阻止表单提交/跳转；demo.js监听input事件，本地重算DPO而非提交数据。 -->
 <div class="grid"><form id="dpo-form" onsubmit="return false" aria-label="DPO 数值输入">
 <div class="grid"><label>chosen logp (nat)<input id="chosen" type="number" step="any" value="-2"></label><label>rejected logp (nat)<input id="rejected" type="number" step="any" value="-3"></label></div>
 <div class="grid"><label>reference 差 rc-rr (nat)<input id="refdiff" type="number" step="any" value="0"></label><label>DPO β<input id="dpo-beta" type="number" min="0.0001" max="100" step="any" value="0.2"></label></div>
@@ -69,6 +70,7 @@ L_token = sum_所有有效token mask*(-h+β*k3) / 有效token总数</pre>
 <div class="note warning"><strong>变体边界：</strong>这是 outcome advantage、逐 token ratio 的 GRPO 风格 surrogate，默认每回答等权；没有 PPO critic/GAE。不是 GSPO 的序列比率，也没有 DAPO 动态采样。k3 是采样 surrogate，不是此时精确的全词表 KL 或无偏 KL 梯度。</div>
 <h3>可操作：两题、两条回答，诊断默认异常</h3>
 <p>每题回答长度固定为 [2,1]，old=reference=-2。第二题固定 rewards=[1,1]、ratio=[1,1]。只调整第一题；默认与 Python 样例一致，β=0。clip fraction 按 6 个有效 token 计。</p>
+<!-- onsubmit返回false阻止回车提交；GRPO输入变化与按钮点击由demo.js处理，不发送网络请求。 -->
 <div class="grid"><form id="grpo-form" onsubmit="return false" aria-label="GRPO 数值输入">
 <div class="grid"><label>第一题 reward 1<input id="reward1" type="number" step="any" value="1"></label><label>第一题 reward 2<input id="reward2" type="number" step="any" value="0"></label></div>
 <div class="grid"><label>第一条 token ratio<input id="ratio1" type="number" min="0.01" max="10" step="any" value="1.5"></label><label>第二条 token ratio<input id="ratio2" type="number" min="0.01" max="10" step="any" value="0.5"></label></div>

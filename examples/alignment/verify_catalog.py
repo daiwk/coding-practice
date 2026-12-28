@@ -13,7 +13,17 @@ import sys
 
 
 def verify(root, entries):
-    """不使用 shell；记录所有失败而不是首错退出，便于检查真实覆盖。"""
+    """校验文章记录并逐条启动其 argv，捕获结果而非遇到首错就退出。
+
+    root 是仓库根的绝对 Path，entries 是 catalog 的 dict 列表：每项需
+    id/source/title/kind/file/argv/focus/expect/note 九字段。reading 明确
+    留空入口，其余必须指向本组真实Python定义和5项 python -m 命令数组。
+    返回 dict：counts含通过/失败/未验证数，kinds含3种条目数，records与
+    输入等长、每项记录id/status及可得的退出码/错误；actual_outputs按命令
+    字符串映射解析后的JSON，unique_commands为其键数。共享命令也每次真跑，
+    只在报告中合并重复输出。启动子进程（每条限30秒），不使用shell、不写文件；
+    expect文字不在这里自动解析，数值核对靠被调用入口断言和独立单测。
+    """
     records, outputs = [], {}
     fields = {"id", "source", "title", "kind", "file", "argv", "focus", "expect", "note"}
     seen_ids, seen_sources = set(), set()
@@ -67,6 +77,12 @@ def verify(root, entries):
 
 
 def main():
+    """读取本组catalog并打印验证报告JSON，可用 --with-tests 再跑本组unittest。
+
+    无返回值；记录Python/PyTorch版本、时间及逐命令结果，不主动保存报告。
+    --with-tests 的子进程限120秒，测试输出存入 unit_tests 字典；任何已捕获
+    命令或测试失败时以状态1退出，否则0。入口必须在可信本地catalog上运行。
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--with-tests", action="store_true", help="入口全部运行后，再执行本组 unittest 并记录结果")
     args = parser.parse_args()
