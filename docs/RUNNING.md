@@ -426,9 +426,20 @@ node interview/systems/assets/test_labs.cjs
 
 [对应讲义 / 前提](../interview/systems/README.md)
 
+## CPU 官方镜像重定向很慢时
+
+默认安装命令通过官方索引选择平台 wheel。如果下载重定向端点很慢，可先中止那次下载；**仅 CPython 3.12 / Linux x86_64** 可使用同一官方 wheel 的 canonical 地址（不要在 Windows / macOS / ARM / 其他 Python 版本复制）：
+
+```bash
+python -m pip install https://download.pytorch.org/whl/cpu/torch-2.5.1%2Bcpu-cp312-cp312-linux_x86_64.whl --index-url https://download.pytorch.org/whl/cpu
+```
+
+这仍是 CPU 版 torch 2.5.1，不安装 CUDA，不关闭证书校验。其他平台继续使用开头的索引命令选择兼容 wheel。具体下载路径、取消或成功的结果见验证记录；不承诺任意网络都能访问。
+
 ## 常见报错
 
 - `No module named torch`：确认激活的是刚安装的 venv，使用同一个 `python -m pip`；不要用系统 pip 混装。仅标准库例子无需安装。
+- `UserWarning: Failed to initialize NumPy: No module named 'numpy'`：本页 torch 2.5.1 最小 venv 会出现这条非致命警告（stderr），注意力结果 JSON 仍在 stdout，退出 0。本站这些 CPU 例子不调用 NumPy 桥接；可选安装 NumPy 消除警告，但它不属于本轮最小依赖，也未验证该可选安装。
 - `No module named llm_lab` / `attempted relative import with no known parent package`：回到仓库根，使用 `python -m llm_lab.attention --device cpu`，不是 `python llm_lab/attention.py`。
 - `FileNotFoundError: data/...` / checkpoint：工作目录错误，或没执行本表对应的训练前置步骤；不要去下载别人的模型冒充本例输出。
 - CPU wheel 下载失败 / SSL / 代理：官方 PyTorch 源可能被网络策略阻断。检查代理、系统证书和 wheel 支持的 Python 版本，或在可访问环境获取相同官方 CPU wheel；不要关闭 TLS 验证或把凭据粘贴到 issue。本轮官方安装的实际结果见修复验证记录。

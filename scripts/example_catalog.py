@@ -14,6 +14,11 @@ export CUDA_VISIBLE_DEVICES=''
 export OMP_NUM_THREADS=1
 export MKL_NUM_THREADS=1'''
 
+# Same official wheel, alternative canonical host for slow index redirects.
+CPU_WHEEL_FALLBACK = ('python -m pip install '
+    'https://download.pytorch.org/whl/cpu/torch-2.5.1%2Bcpu-cp312-cp312-linux_x86_64.whl '
+    '--index-url https://download.pytorch.org/whl/cpu')
+
 
 def example(title, commands, expected, doc, dependency='torch', note=''):
     return dict(title=title, commands=commands, expected=expected, doc=doc, dependency=dependency, note=note)

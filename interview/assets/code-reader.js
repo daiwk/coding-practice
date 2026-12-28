@@ -15,9 +15,13 @@ document.querySelectorAll('[data-copy]').forEach(button => {
       await navigator.clipboard.writeText(code.textContent);
       status.textContent = '已复制纯文本（不含行号或 HTML）';
     } catch (_) {
-      const range = document.createRange(); range.selectNodeContents(code);
-      const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-      status.textContent = '剪贴板不可用，已选中代码，请按 Ctrl+C / ⌘C；也可下载原始文件';
+      // Select an actual text field: DOM selection can insert layout newlines.
+      document.querySelectorAll('.clipboard-fallback').forEach(e => e.remove());
+      const field = document.createElement('textarea');
+      field.className = 'clipboard-fallback'; field.readOnly = true; field.rows = 5;
+      field.setAttribute('aria-label', '待复制的原始纯文本'); field.value = code.textContent;
+      button.after(field); field.focus(); field.select();
+      status.textContent = '剪贴板不可用，已在文本框选中原文，请按 Ctrl+C / ⌘C；也可下载原始文件';
     }
   });
 });
