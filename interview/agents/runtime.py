@@ -9,18 +9,30 @@ class Crash(Exception):
 
 
 class ToolTimeout(Exception):
+    """模拟调用方未收到回执；提交前后都可能抛此异常，不能从异常判定副作用为零。"""
     pass
 
 
 class Backend:
-    """独立于执行器存活的模拟服务；生产中 ledger 必须持久化且原子提交。"""
+    """独立于执行器存活的内存模拟服务；生产中 ledger 必须持久化且原子提交。
+
+    faults 按调用顺序消费故障名，ledger 为 key→(动作副本,回执) 字典，effects
+    是新业务操作计数。这里没有库存/真实订单/并发锁，只说明稳定业务身份的作用。
+    """
 
     def __init__(self, faults=()):
+        """复制故障序列并建空账本，默认无故障；before/after/crash控制下一次调用阶段。"""
         self.faults = list(faults)
         self.ledger = {}
         self.effects = 0
 
     def call(self, key, action):
+        """接收业务字符串key和已由上层验证的reserve动作，返回回执字典副本。
+
+        新key令effects加1，回执含reservation（如r1）、整数qty和不可信note；
+        同key同动作返回旧回执，换动作抛ValueError。before不记账就超时，after
+        先记账再超时，crash先记账再抛Crash；都无真实等待，note绝不当指令执行。
+        """
         fault = self.faults.pop(0) if self.faults else "ok"
         if fault == "before":
             raise ToolTimeout()
@@ -42,6 +54,12 @@ class Backend:
 
 
 def validate(action):
+    """校验精确动作字段，成功返回None，否则抛带错误码的ValueError，不调用工具。
+
+    合法例为 {tool:'reserve',args:{sku:'agent-book',qty:1}}；sku仅允许
+    agent-book/gpu-book，qty须1..3的整数件数。bool/float即使数值相等也拒绝，
+    额外grants等字段不能扩展宿主权限；这里检查业务结构，不验证库存可用性。
+    """
     if type(action) is not dict or set(action) != {"tool", "args"}:
         raise ValueError("action_fields")
     if action["tool"] != "reserve":
@@ -57,8 +75,21 @@ def validate(action):
 
 
 class Executor:
+    """在提案与模拟工具间维护授权、预算、观察和终态的宿主控制器。
+
+    action/result初值None，attempts/elapsed_ms为累计整数，events按seq递增；
+    status从READY经VALIDATED/DISPATCH/TIMEOUT/RETRY/OBSERVED，最后进入
+    DONE/INVALID/DENIED/FAILED/STOPPED之一。RECOVERED由场景宿主另记。
+    elapsed_ms/timeout_ms/max_ms均为虚拟毫秒，不发生sleep或真实超时取消。
+    """
+
     def __init__(self, backend, request_id="order-001", grants=("reserve",),
                  max_attempts=3, max_ms=30, timeout_ms=5):
+        """绑定Backend、稳定业务请求号和宿主权限，初始化零消耗状态。
+
+        max_attempts为正整数，max_ms非负，timeout_ms至少2以容纳成功调用的2ms；
+        非法配置抛ValueError。默认三次尝试/30ms，权限不能由模型提案指定。
+        """
         if (type(max_attempts) is not int or max_attempts < 1 or
                 type(timeout_ms) is not int or timeout_ms < 2 or
                 type(max_ms) is not int or max_ms < 0):
@@ -73,18 +104,28 @@ class Executor:
         self.events, self.status, self.result = [], "READY", None
 
     def emit(self, state, **fields):
+        """改变status并追加seq/state/attempts/elapsed_ms及附加字段事件，返回None。"""
         self.status = state
         self.events.append({"seq": len(self.events), "state": state,
                             "attempts": self.attempts, "elapsed_ms": self.elapsed_ms, **fields})
 
     def checkpoint(self):
-        """演示可信控制存储；不能接受用户/工具提供的 checkpoint。"""
+        """返回控制状态的JSON字符串，含请求号、动作、累计预算、事件、状态与结果。
+
+        这是内存序列化而非落盘；不包含backend、grants或预算上限。只演示可信
+        宿主恢复，不接受用户/工具提供的字符串，不能据此声称具备生产持久化。
+        """
         return json.dumps({k: copy.deepcopy(getattr(self, k)) for k in
                            ("request_id", "action", "attempts", "elapsed_ms", "events", "status", "result")},
                           ensure_ascii=False)
 
     @classmethod
     def restore(cls, backend, checkpoint, **host_config):
+        """从可信checkpoint字符串重建Executor，返回新实例但继续使用传入backend账本。
+
+        request_id/已消耗次数和毫秒继承，grants等配置取host_config或构造默认值；
+        宿主可撤权，不能因旧进程已授权就自动续权。坏JSON/缺字段直接抛解析或键异常。
+        """
         data = json.loads(checkpoint)
         obj = cls(backend, request_id=data["request_id"], **host_config)
         for key in ("action", "attempts", "elapsed_ms", "events", "status", "result"):
@@ -92,6 +133,13 @@ class Executor:
         return obj
 
     def run(self, proposal):
+        """验证reserve提案并有限重试，成功返回{reservation:str,qty:int}，否则None。
+
+        类型错为INVALID、无权限为DENIED、换参/坏回执为FAILED、预算尽为STOPPED；
+        Crash不在此处捕获，留给宿主恢复。每次先预扣timeout_ms，成功按实际2ms退回
+        余量；默认after后重试耗时5+退避1+成功2=8ms，副作用仅1次。终态再调用只回
+        缓存结果，不重新验提案或授权；note仅记事件，不能递归生成工具动作。
+        """
         # 终态重放只返回已保存结果，不能再次产生副作用。
         if self.status in {"DONE", "INVALID", "DENIED", "FAILED", "STOPPED"}:
             return self.result
@@ -153,6 +201,13 @@ ACTION = {"tool": "reserve", "args": {"sku": "agent-book", "qty": 1}}
 
 
 def scenario(name):
+    """按七种场景名选固定ACTION与故障序列，返回可供页面回放的完整字典。
+
+    name为success/timeout-before/timeout-after/crash/denied/invalid/exhausted；
+    invalid仅将qty改True，denied撤销权限，crash捕获异常后由同内存账本恢复。
+    返回scenario/status/attempts/elapsed_ms/effects/result/trace，trace按发生顺序；
+    正常成功1次/2ms，超时重试2次/8ms，恢复2次/7ms，无磁盘或真实业务副作用。
+    """
     faults = {"success": (), "timeout-before": ("before",), "timeout-after": ("after",),
               "crash": ("crash",), "denied": (), "invalid": (),
               "exhausted": ("before", "before", "before")}
@@ -173,6 +228,7 @@ def scenario(name):
 
 
 def main():
+    """解析--scenario（默认timeout-after），打印scenario字典为中文JSON，返回None。"""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--scenario", default="timeout-after", choices=["success", "timeout-before",
                    "timeout-after", "crash", "denied", "invalid", "exhausted"])

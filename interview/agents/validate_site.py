@@ -5,11 +5,15 @@ from urllib.parse import unquote, urlsplit
 
 
 class Page(HTMLParser):
+    """只收集HTML的id与href/src字符串：ids/links按文档出现顺序保存，不访问资源。"""
+
     def __init__(self):
+        """初始化HTMLParser及两个空列表，交由feed逐标签填入。"""
         super().__init__()
         self.links, self.ids = [], []
 
     def handle_starttag(self, tag, attrs):
+        """接收标签名与属性对列表，收集id/链接；不校验目标、不执行脚本，返回None。"""
         attrs = dict(attrs)
         if "id" in attrs:
             self.ids.append(attrs["id"])
@@ -19,6 +23,11 @@ class Page(HTMLParser):
 
 
 def main():
+    """解析相邻index.html，断言id唯一、页内锚点存在及相对本地资源存在。
+
+    无参数，跳过外链探测及整合者的../index.html，打印检查数量和边界说明；
+    缺本地目标或以/开头的非子路径安全链接抛AssertionError，不修改HTML。
+    """
     root = Path(__file__).resolve().parent
     page = Page()
     page.feed((root / "index.html").read_text(encoding="utf-8"))

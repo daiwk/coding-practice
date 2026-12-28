@@ -6,6 +6,7 @@ from fractions import Fraction
 
 @dataclass(frozen=True)
 class Task:
+    """不可变任务：name 为唯一字符串，dependencies 为前置名元组，ms 为非负虚拟毫秒。"""
     name: str
     dependencies: tuple[str, ...]
     ms: int
@@ -16,6 +17,10 @@ def execute_dag(tasks, failed=()):
 
     end(v)=duration(v)+max(end(parent))。这个最大值而非求和体现无限执行槽的
     教学假设；不含共享工具限流、排队和真实 CPU 并行。排序让相同输入可回放。
+    tasks 是 Task 列表，failed 是人为指定失败名集合。返回 layers（拓扑层名列表）、
+    tasks（名→state/start_ms/end_ms）、critical_ms 和 serial_ms；缺前置、重名或
+    环抛 ValueError。例独立 A=4ms、B=6ms 后 merge=3ms，汇总等6而不是4+6。
+    BLOCKED 节点不执行、耗时记0，不能因独立分支 DONE 就认为整体交付成功。
     """
     table = {t.name: t for t in tasks}
     if len(table) != len(tasks):
@@ -44,7 +49,12 @@ def execute_dag(tasks, failed=()):
 
 
 def merge_evidence(workers):
-    """不同来源可以并集；同一事实的冲突保留所有候选，不能按最后一个覆盖。"""
+    """把 工作者名→事实键值字典 合成证据，事实值须可哈希以检测不一致。
+
+    返回 evidence（事实键→按工作者名排序的 owner/value 列表）、排序 conflicts
+    和 bool accepted。两人对 deadline 分别报 05-01/05-15 时两条都保留且拒收，
+    不按最后一个覆盖；值相同仍保留两条来源，避免把一致与独立证明混为一谈。
+    """
     merged = {}
     for owner, facts in sorted(workers.items()):
         for key, value in facts.items():
@@ -54,7 +64,13 @@ def merge_evidence(workers):
 
 
 def accept_handoff(package, expected_version, allowed_evidence):
-    """版本、业务身份、待办和证据都必填；权限由接收宿主另授，不从包里继承。"""
+    """验证交接字典并返回最小续接信息，不代替业务执行或授权。
+
+    package 含整数 version、非空 goal/operation_id 字符串、done/todo/evidence
+    字符串列表和非空 constraints 字典；版本须等于 expected_version，证据须在
+    allowed_evidence 中且 done/todo 不重叠，否则抛 ValueError。返回同一业务 ID、
+    next（todo 的首项列表或 []）、grants=[]、needs_authorization=True，绝不继承权限。
+    """
     fields = {"version", "goal", "operation_id", "done", "todo", "constraints", "evidence"}
     if type(package) is not dict or set(package) != fields:
         raise ValueError("handoff_fields")
@@ -76,7 +92,12 @@ def accept_handoff(package, expected_version, allowed_evidence):
 
 
 def next_action(*, remaining, cost, repair_probability, value, repeated):
-    """成本和值都用同一教学货币；硬上限和重复观测优先于软收益。"""
+    """按余额、成本、修复概率、错误价值和是否重复观测，返回一个停止/继续字符串。
+
+    四个数转成 Fraction；remaining/cost/value 须同币种，p 在 [0,1]。先查 BUDGET，
+    再查 NO_PROGRESS，只有 p*value>cost 才 CONTINUE，否则 LOW_VALUE。
+    例 .1*5-.2=.3>0 值得继续，但余额只有 .1 时仍必须停；非法范围抛 ValueError。
+    """
     remaining, cost, p, value = map(lambda x: Fraction(str(x)),
                                      (remaining, cost, repair_probability, value))
     if remaining < 0 or cost < 0 or value < 0 or not 0 <= p <= 1:

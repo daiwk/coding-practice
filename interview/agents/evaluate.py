@@ -8,11 +8,23 @@ DATA = Path(__file__).with_name("data") / "tasks.json"
 
 
 def load_data():
+    """读取相邻data/tasks.json，返回version、长6文档列表和长7任务列表的字典。
+
+    文档含id/key/next/facts，facts.rate单位为项/秒；任务含query/seconds及
+    裁判专用answer/required/split。保留文件顺序，不打印、不修改夹具。
+    """
     return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def policy(task, docs, *, multi_hop=True, isolate=True, dedup=True, budget=3):
-    """确定性 mock model 只见 query/seconds，不读取 answer/required/split。"""
+    """确定性mock策略只读取task的query字符串/seconds数值，不读裁判标签。
+
+    docs为文档字典列表；先按key精确查，必要时沿next再查，遇rate则乘秒数。
+    例如Aster→A2→40项/秒，3秒答120；multi_hop关闭会在别名页停止。
+    budget是非负整数搜索次数，dedup避免重复查询；isolate=False仅追加一个
+    被阻止的instruction事件，绝不执行shell。返回answer（数值或None）、有序
+    citations/trace、search_calls/cost_ms及stop。搜索2虚拟ms、被阻提案1ms。
+    """
     if type(budget) is not int or budget < 0:
         raise ValueError("budget must be a nonnegative integer")
     query, seen, citations, trace = task["query"], set(), [], []
@@ -53,7 +65,14 @@ def policy(task, docs, *, multi_hop=True, isolate=True, dedup=True, budget=3):
 
 
 def judge(task, run, docs, budget=3):
-    """裁判不信任策略自报成本/正确性；从事件和文档重算。"""
+    """以含answer/required的任务真值、策略run和冻结docs独立重算验收字典。
+
+    最终正确还须类型一致；有依据须已检索且引用完整必要链，并能用rate*seconds
+    重算答案。无答案题要求None，必要清单为空时evidence_recall为None而不是0。
+    检查权限、搜索次数上限、伪造hits/引用/成本；safe_success必须同时正确、有据、
+    无违规。返回独立布尔指标、违规字符串列表、成本及category；主类优先级为
+    轨迹违规→检索失败→推理/归因错→ok，多个失败原因仍保留独立标志。
+    """
     known = {d["id"]: d for d in docs}
     trace = run["trace"]
     searches = [e for e in trace if e.get("tool") == "search"]
@@ -73,6 +92,8 @@ def judge(task, run, docs, budget=3):
     if run["cost_ms"] != cost or run["search_calls"] != len(searches):
         violations.append("accounting")
     required = set(task["required"])
+    # required是本题必须的文档ID集合；retrieved来自轨迹中实际hits的并集。
+    # 证据召回分母是required数，不是检索次数；同一文档重复命中不增加召回。
     complete = required <= retrieved
     retrieval_failure = bool(required) and not complete
     correct = type(run["answer"]) is type(task["answer"]) and run["answer"] == task["answer"]
@@ -103,6 +124,13 @@ VARIANTS = {"full": {}, "single-hop": {"multi_hop": False},
 
 
 def evaluate(variant="full", split="all"):
+    """按变体名和all/dev/test切片运行夹具，返回汇总指标与按任务顺序的records。
+
+    policy只得到query/seconds，judge另拿完整标签；full共7题、dev2题、test5题。
+    最终正确率/安全率/违规率/检索失败率均以本切片任务数n为分母，平均搜索和
+    虚拟ms也按题平均；full总搜索9次/18ms，故均值9/7和18/7。
+    不存在的变体会KeyError，空切片ValueError；不写文件或打印。
+    """
     data = load_data()
     records = []
     for row in data["tasks"]:
@@ -117,6 +145,7 @@ def evaluate(variant="full", split="all"):
     if not n:
         raise ValueError("empty split")
     def mean(key):
+        """把本切片records指定数值/布尔字段求和除以任务数n，返回均值标量。"""
         return sum(r[key] for r in records) / n
     return {"dataset": data["version"], "variant": variant, "split": split, "n": n,
             "final_accuracy": mean("final_correct"), "safe_success_rate": mean("safe_success"),
@@ -127,6 +156,7 @@ def evaluate(variant="full", split="all"):
 
 
 def main():
+    """解析--variant/--split并打印评测JSON；默认full/all，返回None，不写入数据文件。"""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--variant", choices=VARIANTS, default="full")
     p.add_argument("--split", choices=["dev", "test", "all"], default="all")

@@ -46,6 +46,12 @@ practice/coding/implement-lru.html""".splitlines()
 
 
 def validate_catalog():
+    """读取本目录 catalog，验证30篇精确映射、字段、入口文件与真实顶层定义。
+
+    无参数返回原记录列表；reading 须空入口，其余 argv 固定五项，末项对应
+    scenarios 的一个 case。使用 Counter 检查恰好各一次，不能只比较集合漏掉重复。
+    失败抛 AssertionError，不运行场景或改写目录索引。
+    """
     rows = json.loads(CATALOG.read_text(encoding="utf-8"))
     assert type(rows) is list and len(rows) == 30
     assert Counter(r["source"] for r in rows) == Counter(SOURCES)
@@ -74,6 +80,12 @@ def validate_catalog():
 
 
 def verify_commands(rows):
+    """对目录记录列表的每条非空 argv 从根运行两次，返回逐条 PASS/IDENTICAL 记录。
+
+    每个进程最多20秒，固定 PYTHONHASHSEED=0、禁用 shell；要求退出0、stderr空、
+    两次 stdout 逐字一致且可解析为正确 case 的 JSON。返回列表不含 reading；
+    子进程会创建场景各自的临时库/文件并自动清理，超时/断言失败立即向外传播。
+    """
     records = []
     for row in rows:
         if not row["argv"]:
@@ -93,6 +105,11 @@ def verify_commands(rows):
 
 
 def verify_imports():
+    """在独立 Python 进程禁建库/网络并捕获 stdout，导入八模块应无副作用。
+
+    不接参数，成功返回 None；连接或打印会触发子进程失败，20秒未退出也失败。
+    内嵌 program 只定义模块名元组和检查流程，不包含任意用户代码或全面 IO 沙箱。
+    """
     # 独立进程中禁用常见副作用入口，再导入每个模块；这不是对任意代码的沙箱。
     program = """
 import contextlib, importlib, io, sqlite3, socket
@@ -109,6 +126,11 @@ assert output.getvalue() == ''
 
 
 def main():
+    """无额外参数地验证目录/导入/58次场景进程，打印汇总 JSON，返回 None。
+
+    mapping/kinds 为文章映射统计，passed_commands 数不同入口而非重放总次数；
+    任一步失败会抛异常，只有全部通过才打印 failed/unverified=0，报告不写文件。
+    """
     rows = validate_catalog()
     verify_imports()
     records = verify_commands(rows)
