@@ -139,10 +139,15 @@ def rope_demo(device="cpu"):
     轴顺序由rotate和调用方Q/K的[B,H,T,D]契约确定，不是因为三个轴都为1。
     这里只旋转固定内容向量，不运行完整语言模型，不打印或写文件。
 
+    输入device='cpu'（默认）或'cuda'，决定输入、位置、复数参考和输出设备；
+    显式CUDA不可用时报错，不静默回退CPU。位置是同设备int64[1]，
+    复数参考先为complex128[1,1,1,2]，还原后同输入float64[1,1,1,4]。
+
     返回dict逐键为：input是原向量的4个Python float；rotated_at_3是
     位置3旋转结果的4个float；norm_squared是全张量平方和的Python float
     （本例5.0）；relative_dot是位置3与9的两个旋转副本点积的float；
-    layout是说明相邻配对而非split-half布局的str。返回值均非Tensor。
+    layout是说明相邻配对而非split-half布局的str；device/position_device/
+    reference_device/output_device为四项实际设备的字符串。返回值均非Tensor。
     """
     # 一个token、一个头。相邻通道组成(1,0)、(2,0)两个二维旋转平面；
     # 不是把前半[1,0]与后半[2,0]按相同索引组成split-half的配对。
@@ -186,9 +191,13 @@ def long_rope_demo(device="cpu"):
     """device=cpu/cuda：用[1,1,1,4]双精度固定向量演示位置插值与旧频缓存错配。
 
     位置8除4后等同旧坐标2；新Q用9/4，旧K若仍按8旋转就不在同一坐标系。
+    输入device='cpu'（默认）或'cuda'，输入、位置、旋转参考与输出均同设备；
+    显式CUDA不可用时报错，不静默回退CPU。输入/输出float64[1,1,1,4]，
+    四个测试位置合为float64[4]，每次rotate只取[1]位置。
     返回dict：original_adjacent_phase_rad/PI_adjacent_phase_rad各2个float
     （两频段弧度/token）；stale_cache_dot/rebuilt_cache_dot为float点积，
-    scope为str。只断言这组反例差异，不测长文能力、不打印。
+    scope为str；device/position_device/reference_device/output_device均为
+    实际设备字符串。返回值均非Tensor，只断言反例差异，不测长文能力、不打印。
     """
     x = torch.tensor([1., 0., 1., 0.], dtype=torch.float64, device=device).reshape(1, 1, 1, 4)
     # PI 将坐标除以4，浮点位置是有意的。这里只实现全频 PI，不冒充完整 YaRN。

@@ -9,6 +9,21 @@ const {execFileSync} = require('node:child_process');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.SITE_URL || 'http://127.0.0.1:8000/coding-practice/';
 const root = path.resolve(__dirname, '..');
+// 用标准库AST核对真实API，不导入torch或在浏览器里运行GPU样例。
+const ropeContracts = JSON.parse(execFileSync(process.env.SITE_PYTHON || 'python', ['-c', `
+import ast, json
+from pathlib import Path
+tree = ast.parse(Path('examples/foundations/attention.py').read_text(encoding='utf-8'))
+contracts = {}
+for node in tree.body:
+    if isinstance(node, ast.FunctionDef) and node.name in ('rope_demo', 'long_rope_demo'):
+        returned = next(item.value for item in node.body if isinstance(item, ast.Return))
+        contracts[node.name] = dict(args=[arg.arg for arg in node.args.args],
+            defaults=[ast.literal_eval(value) for value in node.args.defaults],
+            doc=ast.get_docstring(node),
+            keys=[ast.literal_eval(key) for key in returned.keys])
+print(json.dumps(contracts))
+`], {cwd:root, encoding:'utf8'}));
 let checks = 0;
 /** 断言布尔条件并累计成功数；异常交给入口输出和非零退出。 */
 function ok(value, message) { assert.ok(value, message); checks++; }
@@ -94,8 +109,15 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
         return rect.top >= 0 && rect.top <= 80;
       }, demoLine);
       const visibleSource = await page.locator('#source-code').textContent();
-      for(const meaning of ['无外部形参','[B,H,T,D]=[1,1,1,4]','rotated_at_3','断言一','断言二','断言三'])
+      ok(ropeContracts.rope_demo.args.join() === 'device' && ropeContracts.rope_demo.defaults.join() === 'cpu', 'RoPE actual API has optional device with CPU default');
+      ok(!rope.argv.includes('--device'), 'catalog keeps original default CPU command');
+      for(const meaning of ["device='cpu'（默认）或'cuda'",'显式CUDA不可用时报错，不静默回退CPU',
+        '[B,H,T,D]=[1,1,1,4]','complex128[1,1,1,2]','返回值均非Tensor',
+        'rotated_at_3','断言一','断言二','断言三'])
         ok(visibleSource.includes(meaning), 'RoPE explanation preserved: '+meaning);
+      for(const key of ['input','rotated_at_3','norm_squared','relative_dot','layout',
+        'device','position_device','reference_device','output_device'])
+        ok(ropeContracts.rope_demo.keys.includes(key), 'RoPE actual result preserves field: '+key);
       ok(await page.locator('#source-code .sd').count()>0, 'Chinese docstring highlighted');
       await fits(page);
       if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'rope-'+width+'.png')});
@@ -119,6 +141,31 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
         const rect = document.getElementById('L'+line).getBoundingClientRect();
         return rect.top >= 0 && rect.top <= 80;
       }, rotateLine);
+      await fits(page);
+      // 关联long-rope同样核对新API、返回契约、真实定位与完整复制，不再沿用无参假设。
+      const longRope = map.topics.find(row=>row.id==='rope-long-context');
+      ok(Boolean(longRope), 'long RoPE has real catalog record');
+      await page.goto(base+longRope.topic);
+      const longLine = demoSource.split('\n').findIndex(line=>line.startsWith('def long_rope_demo('))+1;
+      ok(longRope.line_start===longLine, 'long RoPE mapping points to actual definition');
+      ok(ropeContracts.long_rope_demo.args.join()==='device' && ropeContracts.long_rope_demo.defaults.join()==='cpu', 'long RoPE actual API has optional device with CPU default');
+      ok(await page.locator('#source-code').textContent()===demoSource, 'long RoPE renders complete original source');
+      for(const meaning of ["device='cpu'（默认）或'cuda'",'显式CUDA不可用时报错，不静默回退CPU',
+        '输入/输出float64[1,1,1,4]','四个测试位置合为float64[4]','返回值均非Tensor'])
+        ok(ropeContracts.long_rope_demo.doc.includes(meaning) && demoSource.includes(meaning), 'long RoPE rendered API explanation: '+meaning);
+      for(const key of ['original_adjacent_phase_rad','PI_adjacent_phase_rad','stale_cache_dot','rebuilt_cache_dot',
+        'scope','device','position_device','reference_device','output_device'])
+        ok(ropeContracts.long_rope_demo.keys.includes(key), 'long RoPE actual result preserves field: '+key);
+      await page.locator('#implementation a[href="#L'+longLine+'"]').click();
+      ok(await page.locator('#L'+longLine).evaluate(e=>e.matches(':target')), 'long RoPE actual line anchor');
+      await page.locator('[data-copy="source-code"]').click();
+      ok(await page.evaluate(()=>navigator.clipboard.readText())===demoSource, 'long RoPE full source clipboard');
+      const instructions = page.locator('.gpu-reference a[href$="docs/GPU_EXAMPLES.md.html"]');
+      await instructions.click();
+      const gpuGuide = await page.locator('main').innerText();
+      for(const command of ['python -m examples.foundations.attention --case rope --device cuda',
+        'python -m examples.foundations.attention --case long-rope --device cuda'])
+        ok(gpuGuide.includes(command), 'GPU guide exposes real explicit CUDA CLI: '+command);
       await fits(page);
       await context.close();
     }

@@ -23,6 +23,23 @@ class TensorBackendTests(unittest.TestCase):
     def test_cpu(self):
         self.check_device("cpu")
 
+    def test_rope_default_cpu_and_result_contract(self):
+        """省略device仍是CPU；原教学数值/返回类型和四项设备证据均保留。"""
+        for fn in (rope_demo, long_rope_demo):
+            result = fn()
+            self.assertEqual(result, fn("cpu"))
+            for key in ("device", "position_device", "reference_device", "output_device"):
+                self.assertEqual(result[key], "cpu")
+            self.assertTrue(all(not isinstance(value, torch.Tensor) for value in result.values()))
+        result = rope_demo()
+        self.assertEqual(result["input"], [1., 0., 2., 0.])
+        self.assertEqual(len(result["rotated_at_3"]), 4)
+        self.assertAlmostEqual(result["norm_squared"], 5.)
+        self.assertAlmostEqual(result["relative_dot"], 4.952972446391183)
+        result = long_rope_demo()
+        self.assertEqual(result["PI_adjacent_phase_rad"], [.25, .0025])
+        self.assertGreater(abs(result["stale_cache_dot"]-result["rebuilt_cache_dot"]), .1)
+
     @unittest.skipUnless(torch.cuda.is_available(), "需要CUDA；CPU CI不计作GPU验证")
     def test_cuda(self):
         self.check_device("cuda")

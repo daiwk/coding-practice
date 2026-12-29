@@ -1,19 +1,26 @@
-"""真实 PyTorch 张量后端；仅显式选择时导入，不影响标准库 serving 入口。
+"""真实 PyTorch 张量后端；冷导入仅用标准库，调用时才加载可选 PyTorch。
 
 调度与坐标遍历仍由 CPU Python 控制；无自定义 INT4/分页内核或性能承诺。
 """
 from collections import defaultdict
+from functools import wraps
 import struct
 
-import torch
-
-from llm_lab.common import device_for
-from llm_lab.model import ModelConfig, TinyLM
 from .scheduler import Job, simulate
 from .quantization import _groups, quantize, dequantize
 
 
-@torch.inference_mode()
+def _inference_mode(function):
+    """延迟导入torch的推理装饰器；保持函数签名，不让冷导入触发可选依赖警告。"""
+    @wraps(function)
+    def call(*args, **kwargs):
+        import torch
+        with torch.inference_mode():
+            return function(*args, **kwargs)
+    return call
+
+
+@_inference_mode
 def scheduled_demo(device="cuda"):
     """设备字符串 -> JSON 字典；用现有调度器 actions 驱动真实 TinyLM。
 
@@ -22,6 +29,10 @@ def scheduled_demo(device="cuda"):
     logits对拍，逐请求核对greedy token。到达/页池/毫秒仍是合成控制计划，
     不输出GPU延迟；完成立即删除对应GPU缓存。随机小模型不代表语言能力。
     """
+    import torch
+    from llm_lab.common import device_for
+    from llm_lab.model import ModelConfig, TinyLM
+
     dev = device_for(device)
     dev = torch.empty(0, device=dev).device
     torch.manual_seed(42)
@@ -91,6 +102,8 @@ def tensor_int4(matrix, axis=1, group_size=8):
     CPU仅生成坐标组；amax/round/clamp/位打包/拆包/反量化在matrix.device。
     每组独立检查半scale误差界；本函数为教学小矩阵，不是融合量化内核。
     """
+    import torch
+
     if matrix.ndim != 2 or not matrix.numel() or not matrix.is_floating_point() or not torch.isfinite(matrix).all():
         raise ValueError("需要非空有限浮点二维张量")
     codes, scales = [], []
@@ -119,13 +132,16 @@ def tensor_int4(matrix, axis=1, group_size=8):
     return packed, scales, restored
 
 
-@torch.inference_mode()
+@_inference_mode
 def quantized_demo(case="weights", device="cuda"):
     """weights/kv与设备 -> JSON。FP64张量输入、打包、反量化和读出均在设备。
 
     独立标准库CPU参考额外核对每个编码字节、scale及反量化值；不计作GPU计算。
     W[4,8]@x[8]->y[4]；KV[16,8]旧14行INT4，末2行原精度，Q[8]读O[8]。
     """
+    import torch
+    from llm_lab.common import device_for
+
     dev = device_for(device)
     dev = torch.empty(0, device=dev).device
     def checked(x, axis):
