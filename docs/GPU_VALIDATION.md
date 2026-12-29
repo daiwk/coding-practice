@@ -22,7 +22,7 @@ CUDA_VISIBLE_DEVICES=0 python -m examples.foundations.attention --case long-rope
 ### 2. 调度驱动真实小模型批推理 / CUDA量化
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python -m examples.serving.scheduler --device cuda
+CUDA_VISIBLE_DEVICES=0 python -m examples.serving.scheduler --case batching --device cuda
 CUDA_VISIBLE_DEVICES=0 python -m examples.serving.quantization --case weights --device cuda
 CUDA_VISIBLE_DEVICES=0 python -m examples.serving.quantization --case kv --device cuda
 ```
