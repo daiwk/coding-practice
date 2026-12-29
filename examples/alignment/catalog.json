@@ -48,7 +48,7 @@
     ],
     "focus": "lora_case",
     "expect": "基座48参数、adapter28参数；初始A梯度0、B非零；合并误差<1e-6。",
-    "note": "复用旧 LoRALinear；冻结基座仍参与计算，A/B双零初始化会同时学不动。"
+    "note": "复用旧LoRALinear；A/B双零初始化会同时学不动。可选真实HF CUDA：python -m llm_lab.hf_sft --tiny --device cuda --steps 2，验证有限梯度/非零更新/adapter磁盘重载；独立环境和命令见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "dpo",

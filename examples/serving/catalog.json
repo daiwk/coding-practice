@@ -201,7 +201,7 @@
     ],
     "focus": "simulate",
     "expect": "continuous_waiting_ttft_ms=5.1，fixed_waiting_ttft_ms=13.6，逐请求输出相同，全部页归还",
-    "note": "合成等价负载模型中连续补位改善等待；step 成本并非 GPU 计时，预留峰值 KV 页保护增长。"
+    "note": "默认标准库合成等价负载，step成本非GPU计时。追加 --device cuda 用 gpu.scheduled_demo 按原调度动作驱动真实TinyLM批推理，动态补位/分块/KV复用并逐请求对拍；控制面仍CPU，详见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "serving-chunked-prefill",
@@ -218,7 +218,7 @@
     ],
     "focus": "simulate",
     "expect": "大块最大 ITL=7.9 ms，小块约 1.9 ms；文档 TTFT 从 8.5 ms 增到约 26 ms",
-    "note": "合成 decode 优先调度显示双向取舍；真实 chunked attention 等价性另由 attention prefill 实验验证。"
+    "note": "默认合成decode优先调度显示双向取舍。追加 --device cuda 运行同一固定动态批/分块真实TinyLM负载，gpu.scheduled_demo 核对CUDA缓存与逐条参考logits/token；不把合成时间当GPU延迟，详见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "serving-kv-preemption",
@@ -286,7 +286,7 @@
     ],
     "focus": "quantize",
     "expect": "32 个 INT4 编码占 16 B，4 个 float64 scale 占 32 B；输出误差不超过计算上界",
-    "note": "真实 nibble 打包但 scale 使用 8 B 数值参照，不是生产 W4A16 kernel，也未实现 AWQ/SmoothQuant 标定。"
+    "note": "默认标准库nibble打包，scale用8B。追加 --device cuda 在 gpu.tensor_int4 / quantized_demo 实际CUDA量化、位打包、反量化和浮点读出，与CPU编码逐字节对拍；非W4A16内核或AWQ标定，详见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "serving-kv-quantization",
@@ -303,7 +303,7 @@
     ],
     "focus": "dequantize",
     "expect": "旧 K 轴 0、旧 V 轴 1，最近 2 token 精确保留，payload=608 B，注意力误差<0.01",
-    "note": "简化 KIVI 式轴与残差段；以 float64 作为基准，未实现在线分组 flush 或 GPU 量化 attention。"
+    "note": "简化KIVI式轴与残差段，FP64基准。追加 --device cuda 由 gpu.quantized_demo 在CUDA执行KV量化/打包/反量化/attention读出，CPU独立参考核对；无在线flush或融合低比特attention内核，详见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "serving-speculative-decoding",

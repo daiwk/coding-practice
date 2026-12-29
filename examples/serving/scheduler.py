@@ -288,7 +288,17 @@ def main() -> None:
     """读取 --case（默认 batching），执行局部负载断言并打印结果 JSON，返回 None。"""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--case", choices=["batching", "chunked", "admission"], default="batching")
-    print(json.dumps(demo(p.parse_args().case), ensure_ascii=False, indent=2))
+    p.add_argument("--device", choices=["cpu", "cuda"], default=None,
+                   help="显式选择真实小模型后端；省略保留标准库模拟，真实后端使用固定分块/动态批负载")
+    a = p.parse_args()
+    if a.device:
+        if a.case == "admission":
+            p.error("admission 仅有控制逻辑模拟；GPU 示例请选择 batching/chunked")
+        from .gpu import scheduled_demo
+        result = scheduled_demo(a.device)
+    else:
+        result = demo(a.case)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

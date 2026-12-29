@@ -167,7 +167,7 @@
     ],
     "focus": "rope_demo",
     "expect": "[1,0,2,0]在位置3旋转后范数平方仍5；(3,9)与(103,109)点积相同。",
-    "note": "复用旧rotate并和复数乘法对拍；相邻偶奇布局不是split-half，固定内容恒等式不等于整网平移不变。"
+    "note": "复用旧rotate并和复数乘法对拍；相邻偶奇布局不是split-half，固定内容恒等式不等于整网平移不变。默认CPU；追加 --device cuda 原生核对输入/位置/复数参考/结果均在CUDA，无卡报错。详见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "muon-optimizer",
@@ -348,7 +348,7 @@
     ],
     "focus": "long_rope_demo",
     "expect": "PI倍率4把相邻相位[1,.01]压到[.25,.0025]；旧频缓存点积约1.85954，重建后1.96891。",
-    "note": "仅实现全频PI与换频缓存反例，不冒充完整YaRN，也不验证长文检索质量或复现稀疏内核。"
+    "note": "仅实现全频PI与换频缓存反例，不冒充完整YaRN，也不验证长文检索质量或复现稀疏内核。默认CPU；追加 --device cuda 核对输入/位置/参考/输出设备，详见 docs/GPU_EXAMPLES.md。"
   },
   {
     "id": "swiglu-ffn",

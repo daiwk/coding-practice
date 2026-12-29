@@ -8,6 +8,28 @@ from site_syntax import highlight_blocks, source_code
 E = html.escape
 BASE = 'https://daiwk.github.io/collections/learning/llm-interview/'
 KINDS = {'runnable': '独立入口', 'shared': '共用实现', 'reading': '阅读说明'}
+GPU_FOCUS = {
+    'rope-position': ('examples/foundations/attention.py', 'rope_demo'),
+    'rope-long-context': ('examples/foundations/attention.py', 'long_rope_demo'),
+    'serving-continuous-batching': ('examples/serving/gpu.py', 'scheduled_demo'),
+    'serving-chunked-prefill': ('examples/serving/gpu.py', 'scheduled_demo'),
+    'serving-weight-quantization': ('examples/serving/gpu.py', 'tensor_int4'),
+    'serving-kv-quantization': ('examples/serving/gpu.py', 'quantized_demo'),
+    'lora': ('llm_lab/hf_sft.py', 'main'),
+    'fsdp-zero-sharding': ('llm_lab/distributed.py', 'initialize'),
+}
+
+
+def gpu_reference(ident, root, prefix):
+    """专题ID -> 可选GPU实现/中文命令链接；从真实AST算行号，不维护硬编码行号。"""
+    if ident not in GPU_FOCUS:
+        return ''
+    file, symbol = GPU_FOCUS[ident]
+    start, _ = locate(ast.parse((root / file).read_text(encoding='utf-8')), symbol)
+    return (f'<p class="gpu-reference">可选真实GPU：<a href="{prefix}{file}.html#L{start}">'
+            f'<code>{file}:{symbol}</code></a> · '
+            f'<a href="{prefix}docs/GPU_EXAMPLES.md.html">CUDA命令 / shape / CPU控制面边界</a> · '
+            f'<a href="{prefix}docs/GPU_VALIDATION.md.html">实测与限制</a>。默认CPU入口保留。</p>')
 
 
 def document(title, body, prefix='', source=''):
@@ -93,6 +115,7 @@ def topic(row, rows, root):
         body += f'<p class="reading-note">阅读说明：{E(row["note"])}</p><p>原文：{origin}</p>'
         return document(row['title'], body, prefix)
     body += rope_reference(row['file'], root, prefix)
+    body += gpu_reference(ident, root, prefix)
     dependency = '、'.join(row['dependencies']) or '未发现第三方 import（Python 标准库）'
     body += f'''<div class="topic-meta"><p>原文：{origin}</p><p>原站分类：{E(row['lecture']['track_title'])} / {E(row['lecture']['section'])}</p><p>{KINDS[row['kind']]} · Python ≥3.10 · 静态依赖：{E(dependency)}。可选依赖与安装前提请同时核对源码注释。</p></div>
 <section id="run-example" class="topic-run" aria-labelledby="run-title"><h2 id="run-title">本地运行</h2><p>从仓库根目录执行；使用已激活的 Python 环境。<a href="../../interview/GUIDE.md.html">首次运行与依赖安装</a></p><pre><code class="language-bash">{E(command(row))}</code></pre><p><strong>预期结果：</strong>{E(row['expect'])}</p><p><strong>对照与边界：</strong>{E(row['note'])}</p></section>

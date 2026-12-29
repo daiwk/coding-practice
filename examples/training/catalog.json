@@ -31,7 +31,7 @@
     ],
     "focus": "sharded_adam",
     "expect": "两 rank 各4参数、8个Adam矩元素；更新对全量Adam最大误差<1e-12",
-    "note": "手写全分片语义验证而非FSDP运行时；参数AG、梯度RS后按全局12元素归一化。"
+    "note": "默认手写全分片语义验证而非FSDP运行时；参数AG、梯度RS后按全局12元素归一化。真实双卡NCCL FSDP/DDP及正常/异常清理命令见 docs/GPU_EXAMPLES.md；llm_lab.distributed.initialize 延迟建组避免当前2.9.1 eager/FSDP退出警告。"
   },
   {
     "id": "diagnose-gpu-step",

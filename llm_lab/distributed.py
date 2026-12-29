@@ -36,7 +36,7 @@ def initialize(strategy="single", device_name="auto", backend="auto"):
     RANK/WORLD_SIZE/MASTER_ADDR/MASTER_PORT，CUDA 另按 LOCAL_RANK 绑卡。
     auto 对 CPU 选 Gloo、对 CUDA 选 NCCL；FSDP 在本项目必须用 CUDA。
     环境缺失、设备越界或后端不支持时抛 ValueError，建组错误由 PyTorch 抛出。
-    不负责退出清理：调用者须在 finally 中 destroy_process_group()。
+    不负责退出清理：调用者须在 finally 中 cleanup()。
     """
     world = int(os.environ.get("WORLD_SIZE", "1"))
     rank = int(os.environ.get("RANK", "0"))
@@ -76,7 +76,18 @@ def initialize(strategy="single", device_name="auto", backend="auto"):
     if chosen == "gloo" and not dist.is_gloo_available():
         raise ValueError("当前 PyTorch 未编译 Gloo 后端")
 
-    # device_id 在 NCCL 下提前建立通信器；CPU/Gloo 不传 CUDA 专用的 device_id。
-    kwargs = {"device_id": device} if chosen == "nccl" else {}
-    dist.init_process_group(chosen, **kwargs)
+    # set_device 已绑好 local_rank；由首个 CUDA collective 延迟建通信器。
+    # 部分 PyTorch 2.9.1 构建在 device_id 提前建组后，FSDP 生命周期结束仍
+    # 报 NCCLUtils 未销毁通信器；保留公开 API 的延迟路径，不屏蔽警告。
+    dist.init_process_group(chosen)
     return Runtime(device, rank, local_rank, world, chosen)
+
+
+def cleanup():
+    """销毁本进程默认组及注册子组，幂等；正常/异常finally共用，无额外barrier。
+
+    不在异常路径加 collective（其他rank可能已经失败）；进程硬崩溃/网络挂死
+    不可能由Python finally保证恢复。所有rank仍需运行自己的finally。
+    """
+    if dist.is_initialized():
+        dist.destroy_process_group()

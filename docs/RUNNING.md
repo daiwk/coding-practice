@@ -316,7 +316,7 @@ python -m llm_lab.hf_sft --help
 
 结果判据：显示 --tiny / --model / --steps 等帮助；这不是完成 HF 训练。
 
-实际 HF 训练另需 requirements-hf.txt 中的 transformers/peft/accelerate；真实 checkpoint 还需网络或本地模型及可能的访问授权，本轮未安装或训练。
+实际训练另需 requirements-hf.txt；现已在独立用户venv复用CUDA torch跑通原生 --tiny --device cuda、梯度/更新/保存重载，完整命令见 docs/GPU_EXAMPLES.md。随机tiny无需模型下载，真实checkpoint另需授权/网络。
 
 [对应讲义 / 前提](../chapters/p01_sft_lora/README.md)
 
@@ -449,4 +449,4 @@ python -m pip install https://download.pytorch.org/whl/cpu/torch-2.5.1%2Bcpu-cp3
 
 ## 可选 GPU / 多卡 / HF 前提与本轮边界
 
-CPU wheel 不能用于 CUDA；另建环境安装与驱动兼容的 CUDA PyTorch。DDP/FSDP/NCCL/集合通信需要相应硬件、驱动和进程启动环境；不能把 CPU 单进程结果当多卡验证。真实 HF LoRA 需要 `requirements-hf.txt` 与可访问的 checkpoint，可能受模型许可 / 认证限制。本轮没有安装或验证 CUDA、多卡、HF、真实模型下载、Windows 或 macOS。已实测的 Linux CPU、构建和浏览器记录见 [本次验证](SOURCE_FIX_VALIDATION.md)。
+CPU wheel 不能用于 CUDA；另建环境安装与驱动兼容的 CUDA PyTorch。DDP/FSDP/NCCL需要相应硬件和torchrun，不能把CPU结果当多卡验证。原始CPU/构建记录见 [历史验证](SOURCE_FIX_VALIDATION.md)；新增 [GPU入口与逐步命令](GPU_EXAMPLES.md) / [GPU实测记录](GPU_VALIDATION.md) 覆盖RoPE、真实批推理、INT4/KV量化、离线随机HF tiny LoRA及双卡DDP/FSDP清理。HF tiny不下载checkpoint；真实模型另需许可/认证/网络。Windows/macOS与真实大模型仍未测。
