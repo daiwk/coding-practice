@@ -73,13 +73,23 @@ CUDA_VISIBLE_DEVICES=0,1 python -m torch.distributed.run --standalone --nproc-pe
 
 ## CPU、目录与站点
 
-- `CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python -m unittest discover -v`：最终 **238 tests / 20.184s / OK (skipped=1)**；唯一skip是明确需要CUDA的同路径测试。CPU执行新增量化/批推理、奇数尾和零组、无静默回退、延迟建组mock及幂等cleanup；其他所有既有case保持。
+- 初始实现验证：`CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python -m unittest discover -v`：**238 tests / 20.184s / OK (skipped=1)**；唯一skip是明确需要CUDA的同路径测试。CPU执行新增量化/批推理、奇数尾和零组、无静默回退、延迟建组mock及幂等cleanup；其他所有既有case保持。PR 后续新增契约测试见下节。
 - 知识点catalog保留原CPU/标准库argv，note新增可选GPU命令/实现定位；旧HF run面板与生成运行文档同步，站点从静态导入闭包包含真实GPU源码，新增中文说明与报告加入显式白名单。
 - `python -m llm_lab.checks` 8 tests、interview foundations 27、post-training 12、systems 15，均OK；原生CPU/Gloo双rank DDP一步退出0，保留无GPU多卡教学兼容。`examples.serving.validate` 全部30条catalog通过。
 - `python -S -m examples.serving.scheduler` 与 `python -S -m examples.serving.quantization` 均退出0，证明不加载site-packages也可继续运行原标准库入口；隐藏全部CUDA后显式请求四类CUDA原生命令都退出1，无静默CPU回退。
-- 真CUDA `python -m unittest examples.serving.test_gpu -v` **6 tests / OK，无skip**，包括CPU与CUDA共享数值路径、奇数尾/零组打包；最终HF原生命令重跑结果同上。
+- 初始真CUDA `python -m unittest examples.serving.test_gpu -v` **6 tests / OK，无skip**，包括CPU与CUDA共享数值路径、奇数尾/零组打包；本阶段HF原生命令重跑结果同上。
 - `generate_run_docs.py --check`通过；目录12 tests、站点14 tests通过（新增GPU源码AST定位/链接回归，不依赖ML import）。完整生成 **199 reviewed sources / 175 topic pages / 566 assets**；`check_site.py` 检查 **374 HTML页面**、本地链接/锚点、发布子路径与源码一致性通过。可选GPU实现按真实AST行号链接，不复制固定旧行号。
 - 最终 `nvidia-smi`：8卡均 **0 MiB / 0%**，计算进程列表为空；未留下本轮torchrun/训练子进程，用户已有站点预览等非本轮作业未改动。
+
+## PR 回归修正：可选设备契约与冷导入隔离
+
+- 首轮站点 CI 的目录浏览器已通过 3243 项断言，但源码浏览器仍假定 `rope_demo` 无外部形参，与新增的 `device="cpu"` 不符。现在用标准库 AST 核对真实签名、默认 CPU 及返回字段，中文 docstring 明确显式 CUDA、不可用时报错、同设备位置/参考与 Python 返回值；保留三条原教学断言、形状、源码逐字符比较、复制、下载与真实行号跳转，并增加 long-rope 与 CUDA 指南链接覆盖。站点检查不导入 torch。
+- 另在与 CPU CI 一致的独立 **Python 3.12.4 / torch 2.5.1+cpu / 未安装 NumPy** 环境中复现 `tests-serving`：`test_cold_imports_have_no_output_or_global_random_side_effect` 子进程因 `gpu.py` 顶层导入 torch，捕获到 `Failed to initialize NumPy: No module named 'numpy'` 警告而失败。本地 torch 2.9.1 且有 NumPy 的全量单测没有暴露此差异。
+- 修正为调用张量函数时才加载 torch、模型与设备辅助模块，推理函数仍进入 `torch.inference_mode()`。原零输出/RNG 门禁不变，额外断言 serving 冷导入不能加载 torch；没有靠安装 NumPy、屏蔽警告或放宽门禁处理。`python -S -c 'import sys, examples.serving.gpu; assert "torch" not in sys.modules'` 通过。
+- 同一 CPU CI 环境下，`CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python -m unittest discover -s examples/serving -t . -p 'test_*.py' -v` 修正后 **67 tests / OK (skipped=1)**；实际 CUDA 重跑 `python -m unittest examples.serving.test_gpu -v` **7 tests / OK，无 skip**，新增测试核对省略设备等价显式 CPU、四项设备字符串、非 Tensor 返回值及原数值契约。
+- 修正懒加载后的完整 CPU 单测在上述 torch 2.5.1 环境重跑 **239 tests / 15.928s / OK (skipped=1)**；目录 **12 tests**、站点 **14 tests** 及 catalog、旧运行文档、逐篇表、社招映射和兼容章节全部新鲜度门禁通过。
+- 独立干净源码快照执行与 CPU CI 相同的 `CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python scripts/verify_all.py --legacy --group-verifiers`，**197/197 条命令通过、0 失败**，包含此前失败的第 185 条 `tests-serving`、全部组验证器、旧文档命令和旧模块集成回归。197 是命令数量，不是独立实现数或 GPU 测试数。
+- 复用已有独立 Playwright **1.56.1** 与 Chromium **141.0.7390.0**，在新建干净源码快照中真实运行完整 `node tests/source_browser.cjs`（**282 项断言**）与 `node tests/site_browser.cjs`（**3243 项断言**），全部通过，覆盖 1440/390/320 宽度；预览仅挂载生成站点的项目子路径，结束关闭服务与浏览器。构建与链接检查仍为 **199 sources / 175 topics / 374 HTML / 9469 links**。未修改共享浏览器环境，未跳过本地浏览器测试；GitHub Actions 使用其原有门禁单独验证。
 
 ### 明确剩余限制
 
