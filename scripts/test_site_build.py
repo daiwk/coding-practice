@@ -12,6 +12,9 @@ from build_site import FORBIDDEN, ROOT, VIEW_EXT, href_for_view, rewrite, slug, 
 from example_catalog import EXAMPLES, profile_for
 from site_syntax import highlight_blocks, source_code, stylesheet, tokens
 from check_site import Page
+from topic_site import GPU_FOCUS, gpu_reference
+from topic_catalog import locate
+import ast
 
 
 class Text(HTMLParser):
@@ -29,6 +32,14 @@ class Text(HTMLParser):
 class BuildTests(unittest.TestCase):
     """站点发布与阅读器回归；读真实清单，但渲染只在内存中，不构建 _site。"""
     # 测试方法用普通注释而非 docstring，避免改变 unittest -v 的既有输出。
+    def test_gpu_links_locate_real_symbols_without_ml_imports(self):
+        for ident, (file, symbol) in GPU_FOCUS.items():
+            start, _ = locate(ast.parse((ROOT/file).read_text()), symbol)
+            rendered = gpu_reference(ident, ROOT, '../../')
+            self.assertIn(f'{file}.html#L{start}', rendered)
+            self.assertIn('docs/GPU_EXAMPLES.md.html', rendered)
+        self.assertEqual(gpu_reference('unrelated', ROOT, ''), '')
+
     def test_runtime_resources_are_distinct_from_source_links(self):
         # 外部讲义导航可存在，但脚本、样式和图片应另收集为运行资源。
         page = Page()

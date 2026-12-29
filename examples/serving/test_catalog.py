@@ -48,7 +48,7 @@ class CatalogTests(unittest.TestCase):
         modules = [p.stem for p in CATALOG.parent.glob("*.py") if not p.stem.startswith("test_")]
         # 内嵌脚本的buffer是StringIO文本收集器，before是全局RNG状态元组；
         # 把模块列表字面量代入后仅import，不调用CLI，任一断言失败都会使子进程非零。
-        code = """import contextlib, importlib, io, random
+        code = """import contextlib, importlib, io, random, sys
 before = random.getstate()
 buffer = io.StringIO()
 with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(buffer):
@@ -56,6 +56,7 @@ with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(buffer):
         importlib.import_module('examples.serving.' + name)
 assert not buffer.getvalue(), buffer.getvalue()
 assert random.getstate() == before
+assert 'torch' not in sys.modules, 'serving冷导入不应加载可选torch依赖'
 """.replace("MODULES", repr(modules))
         p = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(p.returncode, 0, p.stderr)

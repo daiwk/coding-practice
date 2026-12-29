@@ -1,6 +1,8 @@
 # 推理执行、KV 与服务调度
 
-在仓库根用 **Python 3.12 标准库**运行，无需安装包、下载模型或访问 GPU。命令输出 JSON 并执行数值/状态断言；导入模块不运行实验。知识原文在[主站](https://daiwk.github.io/collections/learning/llm-interview/index.html)，30 篇逐条入口、阅读符号和具体限制见 [catalog.json](catalog.json)。
+默认在仓库根用 **Python 3.12 标准库**运行，无需安装包、下载模型或访问 GPU。命令输出 JSON 并执行数值/状态断言；导入模块不运行实验。知识原文在[主站](https://daiwk.github.io/collections/learning/llm-interview/index.html)，30 篇逐条入口、阅读符号和具体限制见 [catalog.json](catalog.json)。
+
+可选真实GPU入口：给 scheduler 的 batching/chunked 或 quantization 的 weights/kv 追加 `--device cuda`，会显式导入PyTorch张量后端 [gpu.py](gpu.py)，无卡报错而非回退。真实小模型批推理、分块KV缓存、INT4/KV量化的张量shape、中文说明和实测限制见 [GPU运行说明](../../docs/GPU_EXAMPLES.md) 与 [验证记录](../../docs/GPU_VALIDATION.md)；原标准库命令不变。
 
 ## 从输入核对结果
 

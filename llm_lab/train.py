@@ -19,7 +19,7 @@ from torch.distributed.fsdp import (
 from torch.distributed.fsdp.wrap import transformer_auto_wrap_policy
 
 from .common import report, save_json, seed_all, synchronize
-from .distributed import initialize
+from .distributed import initialize, cleanup
 from .model import Block, ModelConfig, TinyLM
 
 
@@ -269,8 +269,8 @@ def main():
             report(summary, output / "summary.json")
     finally:
         # 即便训练报错也释放通信组，避免下一次作业残留进程间状态。
-        if distributed and dist.is_initialized():
-            dist.destroy_process_group()
+        if distributed:
+            cleanup()
 
 
 if __name__ == "__main__":

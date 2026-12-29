@@ -177,7 +177,15 @@ def main() -> None:
     """读取 --case（默认 weights），打印打包字节数与数值验证 JSON，返回 None。"""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--case", choices=["weights", "kv"], default="weights")
-    print(json.dumps(demo(p.parse_args().case), ensure_ascii=False, indent=2))
+    p.add_argument("--device", choices=["cpu", "cuda"], default=None,
+                   help="显式使用真实张量量化后端；省略保留标准库实现")
+    a = p.parse_args()
+    if a.device:
+        from .gpu import quantized_demo
+        result = quantized_demo(a.case, a.device)
+    else:
+        result = demo(a.case)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ def main():
     加载指定tokenizer/基模。只训练q_proj/v_proj的LoRA，不更新完整基模。
     重设全局RNG/线程，拒绝训练/验证prompt交集，比较前后回答token的NLL。
     会创建--output目录、写adapter及summary.json；有tokenizer时也保存它，
+    检查同设备有限梯度和非零adapter更新，保存后另命名载入同一基座对拍logits。
     非真实任务能力验收，也不保证短程训练的验证loss必然下降。
     """
     p = argparse.ArgumentParser(description=__doc__)
@@ -78,6 +79,8 @@ def main():
     model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=2 * a.rank,
                             target_modules=["q_proj", "v_proj"], lora_dropout=0.0,
                             bias="none", task_type="CAUSAL_LM")).to(device)
+    model_device = next(model.parameters()).device
+    assert all(p.device == model_device for p in model.parameters())
     optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=a.lr)
     train, validation = read_records(a.data), read_records(a.validation_data)
     if set(r["prompt"] for r in train) & set(r["prompt"] for r in validation):
@@ -159,6 +162,8 @@ def main():
         return summed / count
 
     before = evaluate()
+    initial_adapter = {n: p.detach().clone() for n, p in model.named_parameters() if p.requires_grad}
+    max_gradient = 0.0
     for _ in range(a.steps):
         b = batch([rng.choice(train) for _ in range(a.batch_size)])
         loss = model(**b).loss
@@ -166,15 +171,39 @@ def main():
             raise FloatingPointError("非有限 SFT loss")
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
+        for name, param in model.named_parameters():
+            if param.requires_grad:
+                assert param.grad is not None and torch.isfinite(param.grad).all(), name
+                assert param.grad.device == param.device == b["input_ids"].device
+                max_gradient = max(max_gradient, param.grad.abs().max().item())
+            else:
+                assert param.grad is None, name
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
     after = evaluate()
+    update = max((p.detach()-initial_adapter[n]).abs().max().item()
+                 for n, p in model.named_parameters() if n in initial_adapter)
+    assert max_gradient > 0 and update > 0, "LoRA 梯度/参数更新必须非零"
     out = Path(a.output)
     out.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(out / "adapter")
+    # 用同一冻结基座加载磁盘adapter，避免重新随机初始化基座造成伪差异。
+    model.eval()
+    with torch.no_grad():
+        saved_logits = model(**b).logits
+        model.load_adapter(out / "adapter", adapter_name="roundtrip")
+        model.set_adapter("roundtrip")
+        loaded_logits = model(**b).logits
+        torch.testing.assert_close(saved_logits, loaded_logits, atol=1e-6, rtol=1e-5)
+        reload_error = (saved_logits-loaded_logits).abs().max().item()
     if tokenizer is not None:
         tokenizer.save_pretrained(out / "adapter")
     report({"base": "random tiny Qwen2" if a.tiny else a.model,
+            "device": str(b["input_ids"].device), "input_shape": list(b["input_ids"].shape),
+            "model_device": str(model_device),
+            "logits_shape": list(loaded_logits.shape), "logits_device": str(loaded_logits.device),
+            "max_abs_adapter_gradient": max_gradient, "max_abs_adapter_update": update,
+            "adapter_reload_max_logit_error": reload_error,
             "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
             "validation_nll_before": before, "validation_nll_after": after,
             "last_train_loss": loss.item(), "adapter": str(out / "adapter"),

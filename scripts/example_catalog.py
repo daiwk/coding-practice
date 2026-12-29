@@ -73,7 +73,7 @@ EXAMPLES = {
     'systems-tests': example('系统数值回归', ['python -m unittest discover -s interview/systems -p "test_*.py" -v'], '15 tests，OK。', 'interview/systems/README.md', 'stdlib'),
     'hf': example('可选 HF LoRA：这里只查看参数', ['python -m llm_lab.hf_sft --help'],
         '显示 --tiny / --model / --steps 等帮助；这不是完成 HF 训练。', 'chapters/p01_sft_lora/README.md',
-        note='实际 HF 训练另需 requirements-hf.txt 中的 transformers/peft/accelerate；真实 checkpoint 还需网络或本地模型及可能的访问授权，本轮未安装或训练。'),
+        note='实际训练另需 requirements-hf.txt；现已在独立用户venv复用CUDA torch跑通原生 --tiny --device cuda、梯度/更新/保存重载，完整命令见 docs/GPU_EXAMPLES.md。随机tiny无需模型下载，真实checkpoint另需授权/网络。'),
     'collectives': example('可选 NCCL：这里只查看参数', ['python -m llm_lab.collectives --help'],
         '显示 --mib / --repeats 帮助；本轮不运行 NCCL。', 'chapters/b05_distributed/README.md',
         note='实际集合通信需 CUDA 版 PyTorch、兼容驱动、至少两张可见 GPU、NCCL 和 torchrun；CPU 安装不能运行它。'),

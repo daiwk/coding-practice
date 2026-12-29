@@ -131,26 +131,32 @@ def gqa_demo():
             "scope": "紧凑存储，计算显式 repeat；不是高性能 GQA 内核"}
 
 
-def rope_demo():
-    """无外部形参：用一个4通道向量核对RoPE的布局、相对位置及保长性质。
+def rope_demo(device="cpu"):
+    """device=cpu/cuda：用一个4通道向量核对RoPE的布局、相对位置及保长性质。
 
     数据在函数内手写：x=[1,0,2,0]，float64，按rotate的API扩为
     [B,H,T,D]=[1,1,1,4]（批、注意力头、序列位置、头内通道）。
     轴顺序由rotate和调用方Q/K的[B,H,T,D]契约确定，不是因为三个轴都为1。
     这里只旋转固定内容向量，不运行完整语言模型，不打印或写文件。
 
+    输入device='cpu'（默认）或'cuda'，决定输入、位置、复数参考和输出设备；
+    显式CUDA不可用时报错，不静默回退CPU。位置是同设备int64[1]，
+    复数参考先为complex128[1,1,1,2]，还原后同输入float64[1,1,1,4]。
+
     返回dict逐键为：input是原向量的4个Python float；rotated_at_3是
     位置3旋转结果的4个float；norm_squared是全张量平方和的Python float
     （本例5.0）；relative_dot是位置3与9的两个旋转副本点积的float；
-    layout是说明相邻配对而非split-half布局的str。返回值均非Tensor。
+    layout是说明相邻配对而非split-half布局的str；device/position_device/
+    reference_device/output_device为四项实际设备的字符串。返回值均非Tensor。
     """
     # 一个token、一个头。相邻通道组成(1,0)、(2,0)两个二维旋转平面；
     # 不是把前半[1,0]与后半[2,0]按相同索引组成split-half的配对。
-    x = torch.tensor([1., 0., 2., 0.], dtype=torch.float64).reshape(1, 1, 1, 4)
-    a = rotate(x, torch.tensor([3]))
+    x = torch.tensor([1., 0., 2., 0.], dtype=torch.float64, device=device).reshape(1, 1, 1, 4)
+    position = torch.tensor([3], device=x.device)
+    a = rotate(x, position)
     # theta=10000，D=4：两对角速度为10000^0=1、10000^(-2/4)=.01
     # 弧度/token；绝对位置3乘角速度，得到3与.03弧度，不是角度制。
-    angle = torch.tensor([3., 0.03], dtype=torch.float64)
+    angle = torch.tensor([3., 0.03], dtype=torch.float64, device=x.device)
     # 独立复数参考：reshape [1,1,1,4] -> [1,1,1,2,2]，倒数第二轴
     # 是通道对，末轴的两个数是实部/虚部。view_as_complex合并末轴，
     # 得[1,1,1,2]的complex128，即[1+0j,2+0j]；float64保证参考精度。
@@ -160,11 +166,13 @@ def rope_demo():
     # 按实/虚交错顺序还原[1,1,1,4]的float64，与rotate返回形状一致。
     complex_ref = torch.view_as_real(torch.view_as_complex(x.reshape(1, 1, 1, 2, 2)) *
                                      torch.polar(torch.ones_like(angle), angle)).flatten(-2)
+    assert x.device == position.device == complex_ref.device == a.device
     # 断言一：实数公式应等于复数乘法；可抓出sin符号、配对顺序或展平错误。
     torch.testing.assert_close(a, complex_ref, atol=1e-12, rtol=1e-10)
     # 局部helper接收两个标量绝对位置m/n，返回0维Tensor（非Python float）：
     # 将同一个x在两处旋转，逐通道乘后求和。本例仅B=H=T=1才是一个点积。
-    dot = lambda m, n: (rotate(x, torch.tensor([m]))*rotate(x, torch.tensor([n]))).sum()
+    dot = lambda m, n: (rotate(x, torch.tensor([m], device=x.device))*
+                        rotate(x, torch.tensor([n], device=x.device))).sum()
     # 断言二：(3,9)与(103,109)的绝对位置不同，但距离均为6。
     # R(m)^T R(n)=R(n-m)，内容x和频率均固定，因此每一对的夹角不变，
     # 两个点积都为cos(6)+4*cos(.06)≈4.9529724464；可抓出相位偏移不一致。
@@ -172,29 +180,37 @@ def rope_demo():
     # 断言三：每个二维旋转保欧氏长度，原平方范数1²+0²+2²+0²=5；
     # 可抓出无意缩放或漏掉通道（这里只保长，不保证完整模型平移不变）。
     torch.testing.assert_close(a.norm(), x.norm())
-    return {"input": x.flatten().tolist(), "rotated_at_3": a.flatten().tolist(),
+    return {"device": str(x.device), "position_device": str(position.device),
+            "reference_device": str(complex_ref.device), "output_device": str(a.device),
+            "input": x.flatten().tolist(), "rotated_at_3": a.flatten().tolist(),
             "norm_squared": a.square().sum().item(), "relative_dot": dot(3, 9).item(),
             "layout": "相邻偶奇通道配对，不是 split-half"}
 
 
-def long_rope_demo():
-    """无形参：用[1,1,1,4]双精度固定向量演示位置插值与旧频缓存错配。
+def long_rope_demo(device="cpu"):
+    """device=cpu/cuda：用[1,1,1,4]双精度固定向量演示位置插值与旧频缓存错配。
 
     位置8除4后等同旧坐标2；新Q用9/4，旧K若仍按8旋转就不在同一坐标系。
+    输入device='cpu'（默认）或'cuda'，输入、位置、旋转参考与输出均同设备；
+    显式CUDA不可用时报错，不静默回退CPU。输入/输出float64[1,1,1,4]，
+    四个测试位置合为float64[4]，每次rotate只取[1]位置。
     返回dict：original_adjacent_phase_rad/PI_adjacent_phase_rad各2个float
     （两频段弧度/token）；stale_cache_dot/rebuilt_cache_dot为float点积，
-    scope为str。只断言这组反例差异，不测长文能力、不打印。
+    scope为str；device/position_device/reference_device/output_device均为
+    实际设备字符串。返回值均非Tensor，只断言反例差异，不测长文能力、不打印。
     """
-    x = torch.tensor([1., 0., 1., 0.], dtype=torch.float64).reshape(1, 1, 1, 4)
+    x = torch.tensor([1., 0., 1., 0.], dtype=torch.float64, device=device).reshape(1, 1, 1, 4)
     # PI 将坐标除以4，浮点位置是有意的。这里只实现全频 PI，不冒充完整 YaRN。
-    pi = rotate(x, torch.tensor([8/4]))
-    torch.testing.assert_close(pi, rotate(x, torch.tensor([2])))
-    old_k = rotate(x, torch.tensor([8]))
-    new_q = rotate(x, torch.tensor([9/4]))
+    positions = torch.tensor([8/4, 2, 8, 9/4], dtype=x.dtype, device=x.device)
+    pi, ref, old_k, new_q = [rotate(x, p.reshape(1)) for p in positions]
+    assert all(t.device == x.device for t in (positions, pi, ref, old_k, new_q))
+    torch.testing.assert_close(pi, ref)
     stale = (new_q*old_k).sum().item()
     rebuilt = (new_q*pi).sum().item()
     assert abs(stale-rebuilt) > 0.1
-    return {"original_adjacent_phase_rad": [1., 0.01], "PI_adjacent_phase_rad": [0.25, 0.0025],
+    return {"device": str(x.device), "position_device": str(positions.device),
+            "reference_device": str(ref.device), "output_device": str(pi.device),
+            "original_adjacent_phase_rad": [1., 0.01], "PI_adjacent_phase_rad": [0.25, 0.0025],
             "stale_cache_dot": stale, "rebuilt_cache_dot": rebuilt,
             "scope": "仅固定向量的全频位置插值与换频缓存反例；不验证长文能力，不含完整 YaRN/稀疏选择"}
 
@@ -203,4 +219,4 @@ CASES = {"masked": masked_demo, "causal": causal_demo, "backward": backward_demo
          "gqa": gqa_demo, "rope": rope_demo, "long-rope": long_rope_demo}
 
 if __name__ == "__main__":
-    run(CASES)
+    run(CASES, device_cases=("rope", "long-rope"))
