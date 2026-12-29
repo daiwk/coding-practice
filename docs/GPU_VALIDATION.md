@@ -2,8 +2,8 @@
 
 ## 环境、隔离与范围
 
-- 仓库 `daiwk/coding-practice`，独立分支 `daiwk/gpu-examples-fsdp`；初始工作树干净，fetch后最新 `origin/main=9a3d375a8907f8a02f892f02a5178c4ca73aeaac`，本分支直接基于此提交。没有更改其他工作区、用户成果或 collections，未推送/PR/合并/发布。
-- 放置环境名 ml-a100；实际设备 **NVIDIA A800-SXM4-80GB**，SM80，80 GiB/卡。不是A100。Python3.12，PyTorch **2.9.1**（复用原CUDA安装）、CUDA13.1、NCCL2.27.5、驱动535.261.03；两卡分别绑定可见逻辑0/1。
+- 仓库 `daiwk/coding-practice`，独立分支 `daiwk/gpu-examples-fsdp`；初始工作树干净，fetch后最新 `origin/main=9a3d375a8907f8a02f892f02a5178c4ca73aeaac`，本分支直接基于此提交。没有更改其他工作区、用户成果或 collections；实现验证阶段未执行推送/PR/合并/发布。
+- 实际设备 **NVIDIA A800-SXM4-80GB**，SM80，80 GiB/卡。不是A100。Python3.12，PyTorch **2.9.1**（复用原CUDA安装）、CUDA13.1、NCCL2.27.5、驱动535.261.03；两卡分别绑定可见逻辑0/1。
 - 单卡先用空闲卡0，双卡运行前重新检查0/1无计算进程；其余卡不启动作业。短测后无驻留torchrun子进程，显存归零（最终检查见下）。不使用强杀或警告过滤。
 - 使用独立用户venv `coding-practice-gpu`，`--system-site-packages`复用已有torch原文件，新增包仅装venv：transformers4.57.6、peft0.18.1、accelerate1.12.0；构建工具Markdown3.8.2/Pygments2.19.2也只装该环境。未替换系统/共享torch，未读写凭据、下载模型或调用外部模型API；HF训练设置离线标记。
 - 完整命令、输入输出/中间shape、预期值及边界在 [GPU_EXAMPLES.md](GPU_EXAMPLES.md)，源码内中文docstring同步。stdout/stderr、最小生命周期探针、模型及pip记录保留在本次私有证据目录，不纳入站点或Git。本文只列核实的指标。
