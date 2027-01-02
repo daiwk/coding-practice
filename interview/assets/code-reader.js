@@ -34,3 +34,28 @@ const status = document.createElement('p');
 // 共享礼貌播报区：辅助技术能获知成功/回退状态，不挪走正常复制时的键盘焦点。
 status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
 document.querySelector('main').append(status);
+
+// 普通链接保留浏览器原生的选择、长按、新标签页和无 JS 导航。
+// 仅同标签页直接点击时记录来源行，让后退和显式返回都落回调用处。
+document.querySelectorAll('a.source-ref').forEach(link => {
+  link.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (getSelection().toString()) return;
+    const from = new URL(location.href);
+    from.hash = 'L' + link.dataset.origin;
+    history.replaceState(history.state, '', from);
+    try { sessionStorage.setItem('source-return', JSON.stringify({from:from.href, to:link.href})); } catch (_) { /* 禁用存储不影响原生链接。 */ }
+  });
+});
+try {
+  const saved = JSON.parse(sessionStorage.getItem('source-return') || 'null');
+  if (saved && saved.to === location.href) {
+    const from = new URL(saved.from);
+    if (from.origin === location.origin && (from.pathname.endsWith('.html') || /\/topics\/[^/]+\/$/.test(from.pathname)) && /^#L\d+$/.test(from.hash)) {
+      const back = document.createElement('a');
+      back.className = 'source-return'; back.href = from.href;
+      back.textContent = '← 返回来源 ' + decodeURIComponent(from.pathname.split('/').filter(Boolean).pop()) + ':' + from.hash.slice(1);
+      document.querySelector('.breadcrumb').after(back);
+    }
+  }
+} catch (_) { /* 损坏或不可用的会话存储不阻断阅读与复制。 */ }
