@@ -26,6 +26,9 @@ python scripts/check_site.py
 # 先用 scripts/preview_site.py 在本机启动 /coding-practice/ 预览
 node tests/site_browser.cjs
 node tests/source_browser.cjs
+node tests/source_return_browser.cjs
 ```
 
 浏览器测试复用站外 Playwright / Chromium（通过 `PLAYWRIGHT_MODULE` 和 `CHROMIUM_EXECUTABLE` 指定），不操作用户桌面，也不在浏览器运行教学 Python。源码回归覆盖截图对应文件的六个 import 符号和 RMSNorm 调用、模块清单、不同目录、相对导入、负例、桌面 / 两种手机宽度、键盘 / 触屏、后退、完整源码和真实剪贴板。
+
+全站使用平滑滚动，快速聚焦屏外名称后立即 Enter 可能使浏览器记录滚动中间态，导致后退时 URL 与高亮正确、实际名称却仍在屏外。同标签页离页前由阅读器同步显露具体名称（清单则显露真实来源行），让浏览器保存可读的原生恢复位置；不修改全站动效、历史恢复策略或源码文本。针对性回归不替页面补滚动，仍限 10 秒，并检查名称完整位于视口与 pre 的真实裁剪区域内，覆盖展开/折叠、键盘/触屏、专题/完整源码和后退/显式返回。
