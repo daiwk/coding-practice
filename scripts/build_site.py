@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 import markdown
 from example_catalog import EXAMPLES, SETUP, profile_for
 from site_syntax import LANGUAGES, highlight_blocks, source_code, stylesheet
+from source_refs import References, related_panel
 from topic_catalog import command, load as load_topics
 from topic_site import artifacts, rope_reference
 from generate_catalog import catalog as legacy_catalog
@@ -139,6 +140,7 @@ def build():
         text = p.read_text(encoding="utf-8")
         assert not FORBIDDEN.search(text), f"private path or possible credential in {rel}"
         reviewed[rel] = text
+    references = References(reviewed)
     OUT.mkdir()
     hashes = {}
     for rel, text in reviewed.items():
@@ -152,14 +154,17 @@ def build():
             body = markdown.markdown(text, extensions=['fenced_code','tables','toc','sane_lists'], extension_configs={'toc':{'slugify':slug}})
             viewer = wrapper(rel, highlight_blocks(rewrite(body)), rel)
         elif target.suffix in VIEW_EXT | {'.js', '.cjs', '.css'}:
-            body = f'<h1>{html.escape(Path(rel).name)}</h1>' + run_panel(rel, topics) + source_code(text, LANGUAGES.get(target.suffix, 'text'))
+            links, related = references.links(rel)
+            body = (f'<h1>{html.escape(Path(rel).name)}</h1>' + run_panel(rel, topics)
+                    + related_panel(rel, related)
+                    + source_code(text, LANGUAGES.get(target.suffix, 'text'), links, rel))
             viewer = wrapper(rel, highlight_blocks(body), rel)
         else:
             continue
         page = Path(str(target)+'.html')
         page.write_text(viewer, encoding="utf-8")
         hashes[rel+'.html'] = hashlib.sha256(page.read_bytes()).hexdigest()
-    for rel, text in artifacts(topics, missing, index, ROOT, legacy_catalog()).items():
+    for rel, text in artifacts(topics, missing, index, ROOT, legacy_catalog(), references).items():
         assert not FORBIDDEN.search(text), f'private content in generated {rel}'
         assert rel not in hashes or rel in {'index.html', 'interview/index.html'}, f'generated collision: {rel}'
         target = OUT / rel

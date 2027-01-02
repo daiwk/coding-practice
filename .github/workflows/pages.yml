@@ -58,6 +58,7 @@ jobs:
       - run: python scripts/build_curriculum.py --check
       - run: python scripts/test_topic_catalog.py
       - run: python scripts/test_site_build.py
+      - run: python scripts/test_source_refs.py
       - run: python scripts/build_site.py
       - run: python scripts/check_site.py
       - name: Install isolated browser test tools

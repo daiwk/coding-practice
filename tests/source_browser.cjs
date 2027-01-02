@@ -24,6 +24,15 @@ for node in tree.body:
             keys=[ast.literal_eval(key) for key in returned.keys])
 print(json.dumps(contracts))
 `], {cwd:root, encoding:'utf8'}));
+const definitionContracts = JSON.parse(execFileSync(process.env.SITE_PYTHON || 'python', ['-c', `
+import json, sys
+from pathlib import Path
+sys.path.insert(0, 'scripts')
+from source_refs import References
+files = {str(p): p.read_text() for directory in ('examples/foundations', 'llm_lab', 'interview/foundations') for p in Path(directory).glob('*.py')}
+_, entries = References(files).links('examples/foundations/structures.py')
+print(json.dumps({t.symbol: {'file': t.file, 'line': t.line, 'origin': line} for t, line in entries}))
+`], {cwd:root, encoding:'utf8'}));
 let checks = 0;
 /** 断言布尔条件并累计成功数；异常交给入口输出和非零退出。 */
 function ok(value, message) { assert.ok(value, message); checks++; }
@@ -36,10 +45,84 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
   const errors = [], bad = [];
   try {
     for (const width of [1440, 390, 320]) {
-      const context = await browser.newContext({viewport:{width, height:1000}, permissions:['clipboard-read', 'clipboard-write']});
+      const context = await browser.newContext({viewport:{width, height:1000}, hasTouch:width<500, permissions:['clipboard-read', 'clipboard-write']});
       const page = await context.newPage();
       page.on('pageerror', e => errors.push(e.message));
       page.on('response', r => {if(r.status() >= 400 && !r.url().endsWith('/favicon.ico')) bad.push(r.url());});
+      const sourcePage = base+'examples/foundations/structures.py.html';
+      const sourceText = fs.readFileSync(path.join(root, 'examples/foundations/structures.py'), 'utf8');
+      await page.goto(sourcePage);
+      await fits(page);
+      ok(await page.locator('.related-implementations > ul > li').count()===3, 'six definitions grouped by three real modules');
+      ok(await page.locator('.related-implementations li li').count()===6, 'six deduplicated imported definitions');
+      await page.locator('.related-implementations summary').click();
+      ok(!await page.locator('.related-implementations ul').first().isVisible(), 'related implementations collapse');
+      await page.locator('.related-implementations summary').focus();
+      await page.keyboard.press('Enter');
+      ok(await page.locator('.related-implementations ul').first().isVisible(), 'keyboard expands related implementations');
+      for(const [symbol, target] of Object.entries(definitionContracts)) {
+        const destination = base+target.file+'.html#L'+target.line;
+        const imported = page.locator('#L'+target.origin+' a.source-ref').filter({hasText:new RegExp('^'+symbol+'$')});
+        await Promise.all([page.waitForURL(destination), width<500 ? imported.tap() : imported.click()]);
+        ok(page.url()===destination, 'actual import click opens '+symbol+' definition');
+        ok(await page.locator('#L'+target.line).evaluate(e=>e.matches(':target')), 'definition target highlight: '+symbol);
+        ok(await page.locator('#source-code').textContent()===fs.readFileSync(path.join(root,target.file),'utf8'), 'complete original implementation: '+symbol);
+        ok(await page.locator('.source-return').count()===1, 'explicit source return: '+symbol);
+        await page.goBack();
+        ok(page.url()===sourcePage+'#L'+target.origin, 'browser back restores import line: '+symbol);
+        const listed = page.locator('.related-implementations li li a').filter({hasText:symbol+' ·'});
+        await listed.click();
+        ok(page.url()===destination, 'related list exact definition: '+symbol);
+        await page.locator('.source-return').click();
+        ok(page.url()===sourcePage+'#L'+target.origin, 'explicit return restores source: '+symbol);
+      }
+      const rmsLine = sourceText.split('\n').findIndex(line=>line.includes('rms = RMSNorm('))+1;
+      const rmsUse = page.locator('#L'+rmsLine+' .source-ref').filter({hasText:'RMSNorm'});
+      const rms = definitionContracts.RMSNorm;
+      await rmsUse.focus();
+      await Promise.all([page.waitForURL(base+rms.file+'.html#L'+rms.line), page.keyboard.press('Enter')]);
+      ok(page.url()===base+rms.file+'.html#L'+rms.line, 'RMSNorm(2) keyboard usage jumps to actual definition');
+      if(process.env.SCREENSHOT_DIR) {
+        fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+        await page.locator('#L'+rms.line).scrollIntoViewIfNeeded();
+        await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`rmsnorm-definition-${width}.png`)});
+      }
+      await page.goBack();
+      ok(page.url()===sourcePage+'#L'+rmsLine, 'back restores actual RMSNorm callsite');
+      ok(await page.locator('#source-code').textContent()===sourceText, 'linked source retains exact original text');
+      ok(await page.locator('#L2 .source-ref, #L4 .source-ref, #L5 .source-ref, #L13 .source-ref').count()===0, 'math torch and docstring never linked');
+      await page.locator('[data-copy="source-code"]').click();
+      ok(await page.evaluate(()=>navigator.clipboard.readText())===sourceText, 'links and related list excluded from actual clipboard');
+      const moduleLink = page.locator('.related-implementations > ul > li > a').filter({hasText:'llm_lab.model'});
+      await moduleLink.click();
+      ok(page.url()===base+'llm_lab/model.py.html#L1', 'module name opens site source page');
+      await page.goBack();
+      if(process.env.SCREENSHOT_DIR) {
+        await page.locator('.related-implementations').scrollIntoViewIfNeeded();
+        await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`structures-related-${width}.png`)});
+        await page.locator('#L'+rmsLine).scrollIntoViewIfNeeded();
+        await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`structures-callsite-${width}.png`)});
+      }
+      for(const file of ['llm_lab/model.py', 'examples/foundations/attention.py', 'llm_lab/train.py']) {
+        await page.goto(base+file+'.html');
+        const link = page.locator('#source-code a.source-ref').first();
+        ok(await link.count()===1, 'another directory or relative-import source has reliable references: '+file);
+        const target = await link.getAttribute('href');
+        await link.click();
+        ok(page.url().startsWith(base) && page.url().endsWith(target.split('/').pop()), 'cross-directory link retains site subpath: '+file);
+        await fits(page);
+      }
+      await page.goto(base+'examples/foundations/_runner.py.html');
+      ok(await page.locator('#source-code a.source-ref, .related-implementations').count()===0, 'third-party-only imports and dynamic case calls stay unlinked');
+      const topicMap = await (await page.request.get(base+'topic-map.json')).json();
+      const structuresTopic = topicMap.topics.find(row=>row.file==='examples/foundations/structures.py');
+      await page.goto(base+structuresTopic.topic);
+      ok(await page.locator('.related-implementations li li').count()===6, 'topic source uses the same general implementation index');
+      const topicUse = page.locator('#L'+rmsLine+' .source-ref').filter({hasText:'RMSNorm'});
+      await topicUse.click();
+      ok(page.url()===base+rms.file+'.html#L'+rms.line, 'topic callsite uses page-relative definition URL');
+      await page.locator('.source-return').click();
+      ok(page.url()===base+structuresTopic.topic+'#L'+rmsLine, 'explicit return also supports topic sources');
       await page.goto(base + 'llm_lab/attention.py.html');
       await fits(page);
       ok(await page.locator('#run-example').isVisible(), 'visible local run panel');
@@ -121,7 +204,7 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
       ok(await page.locator('#source-code .sd').count()>0, 'Chinese docstring highlighted');
       await fits(page);
       if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'rope-'+width+'.png')});
-      await page.locator('#implementation a[href$=".html#L'+demoLine+'"]').click();
+      await page.locator('#implementation > p a[href$=".html#L'+demoLine+'"]').click();
       ok(page.url()===base+rope.file+'.html#L'+demoLine, 'topic opens actual source definition');
       ok(await page.locator('#source-code').textContent()===demoSource, 'RoPE source is complete');
       await page.locator('[data-copy="source-code"]').click();
@@ -173,6 +256,9 @@ async function fits(page) { ok(await page.evaluate(() => document.documentElemen
     const p = await nojs.newPage(); await p.goto(base+'llm_lab/attention.py.html');
     ok(await p.locator('#source-code .kn').count()>0,'highlighting works without JS');
     ok(await p.locator('#run-example').isVisible(),'guide works without JS');
+    await p.goto(base+'examples/foundations/structures.py.html');
+    await p.locator('#L7 a.source-ref').filter({hasText:'RMSNorm'}).click();
+    ok(p.url()===base+definitionContracts.RMSNorm.file+'.html#L'+definitionContracts.RMSNorm.line, 'definition navigation works without JS');
     await nojs.close();
     // 只调用本仓库高亮器构造内存页面：未知语言的 script 必须显示为文字，不执行。
     const fixture = execFileSync(process.env.SITE_PYTHON || 'python', ['-c',

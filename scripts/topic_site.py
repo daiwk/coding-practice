@@ -4,6 +4,7 @@ import html
 import json
 from topic_catalog import GROUPS, command, mapping, search_text, locate
 from site_syntax import highlight_blocks, source_code
+from source_refs import related_panel
 
 E = html.escape
 BASE = 'https://daiwk.github.io/collections/learning/llm-interview/'
@@ -100,7 +101,7 @@ def rope_reference(file, root, prefix):
             f' · L{start}–{end}</a>。输入布局、配对方式与旋转步骤见函数注释。</p>')
 
 
-def topic(row, rows, root):
+def topic(row, rows, root, references=None):
     """返回一条记录的完整专题 HTML；root 是源码所属仓库根 Path。
 
     reading 只展示边界和来源；可运行项读 row.file 的整份 UTF-8 源码，
@@ -117,10 +118,13 @@ def topic(row, rows, root):
     body += rope_reference(row['file'], root, prefix)
     body += gpu_reference(ident, root, prefix)
     dependency = '、'.join(row['dependencies']) or '未发现第三方 import（Python 标准库）'
+    links, implementations = references.links(row['file']) if references else ([], [])
+    page = f'topics/{ident}/index.html'
     body += f'''<div class="topic-meta"><p>原文：{origin}</p><p>原站分类：{E(row['lecture']['track_title'])} / {E(row['lecture']['section'])}</p><p>{KINDS[row['kind']]} · Python ≥3.10 · 静态依赖：{E(dependency)}。可选依赖与安装前提请同时核对源码注释。</p></div>
 <section id="run-example" class="topic-run" aria-labelledby="run-title"><h2 id="run-title">本地运行</h2><p>从仓库根目录执行；使用已激活的 Python 环境。<a href="../../interview/GUIDE.md.html">首次运行与依赖安装</a></p><pre><code class="language-bash">{E(command(row))}</code></pre><p><strong>预期结果：</strong>{E(row['expect'])}</p><p><strong>对照与边界：</strong>{E(row['note'])}</p></section>
 <section id="implementation"><h2>实现</h2><p><a href="../../{E(row['file'])}.html#L{row['start']}"><code>{E(row['file'])}</code></a> · <a href="#L{row['start']}"><code>{E(row['focus'])}</code>，L{row['start']}–{row['end']}</a> · <a href="../../{E(row['file'])}" download>下载原始 .py</a></p>
-{source_code((root / row['file']).read_text(encoding='utf-8'), 'python')}</section>'''
+{related_panel(page, implementations)}
+{source_code((root / row['file']).read_text(encoding='utf-8'), 'python', links, page)}</section>'''
     related = [r for r in rows if r['id'] != ident and (r['file'] == row['file'] or
                r['id'] in row['lecture']['related'] or r['source'] in row['lecture']['lectures'])]
     if related:
@@ -129,10 +133,10 @@ def topic(row, rows, root):
     return document(row['title'], highlight_blocks(body), prefix, source=f'../../{row["file"]}')
 
 
-def artifacts(rows, missing, index, root, legacy):
+def artifacts(rows, missing, index, root, legacy, references=None):
     """返回 {发布根相对路径: 文本}，含双首页、JSON 映射及每条专题；不写磁盘。"""
     result = {'index.html': directory(rows, missing, index, legacy),
               'interview/index.html': directory(rows, missing, index, legacy, '../'),
               'topic-map.json': json.dumps(mapping(rows, missing, index), ensure_ascii=False, indent=2) + '\n'}
-    result.update({f'topics/{row["id"]}/index.html': topic(row, rows, root) for row in rows})
+    result.update({f'topics/{row["id"]}/index.html': topic(row, rows, root, references) for row in rows})
     return result
