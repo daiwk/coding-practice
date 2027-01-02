@@ -76,6 +76,7 @@ jobs:
           trap 'kill "$server"' EXIT
           node tests/site_browser.cjs
           node tests/source_browser.cjs
+          node tests/source_return_browser.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

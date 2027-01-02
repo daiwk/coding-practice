@@ -43,6 +43,11 @@ document.querySelectorAll('a.source-ref').forEach(link => {
     if (getSelection().toString()) return;
     const from = new URL(location.href);
     from.hash = 'L' + link.dataset.origin;
+    // 键盘聚焦会受全站平滑滚动影响：若立即 Enter，浏览器可能记下行仍在屏外的
+    // 中间位置。离页前同步显露来源，取消未完成的滚动，让原生后退恢复可读位置。
+    // 代码内保留具体名称的横向位置；清单链接则回到它所指的真实来源行。
+    const origin = link.closest('.source-line') ? link : document.getElementById(from.hash.slice(1));
+    if (origin) origin.scrollIntoView({behavior:'instant', block:'nearest', inline:'nearest'});
     history.replaceState(history.state, '', from);
     try { sessionStorage.setItem('source-return', JSON.stringify({from:from.href, to:link.href})); } catch (_) { /* 禁用存储不影响原生链接。 */ }
   });
